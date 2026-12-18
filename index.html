@@ -1,0 +1,2094 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>詠唱は仕様書 試作版 v2 / Chant Is the Spec</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Shippori+Mincho+B1:wght@700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef0f6; --panel:#ffffff; --panel2:#e6e9f4; --ink:#171a2e; --muted:#5b6078; --line:#cfd4e6;
+  --accent:#6d4aff; --accent2:#009e8a; --danger:#e63b5e; --warn:#d97706; --gold:#b8860b;
+  --canvas-bg:#12162e; --good:#0a9d6c;
+  --radius:16px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0c0e1a; --panel:#161a2e; --panel2:#1e233d; --ink:#eef0ff; --muted:#a6abc6; --line:#2e3557; --accent:#9a83ff; --accent2:#2dd4bf; --danger:#fb7185; --warn:#fbbf24; --gold:#facc15; --canvas-bg:#0a0d20; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:"Noto Sans JP",system-ui,sans-serif; background:var(--bg); color:var(--ink);
+  padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  -webkit-tap-highlight-color:transparent;
+}
+button,[role="button"],select,summary,input:not([type="checkbox"]){min-height:44px}
+.wrap{max-width:1180px;margin:0 auto;padding:14px 14px 32px}
+header.top{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between;margin:4px 0 12px}
+h1{font-family:"Shippori Mincho B1",serif;font-size:clamp(26px,5vw,40px);line-height:1.1;margin:0;letter-spacing:.02em}
+h1 small{display:block;font-family:"Noto Sans JP",sans-serif;font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.18em;margin-bottom:6px}
+.lead{color:var(--muted);font-size:14px;line-height:1.7;max-width:620px;margin:6px 0 0}
+.badge{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--good);box-shadow:0 0 0 4px color-mix(in srgb, var(--good) 20%, transparent)}
+.topRight{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.langSwitch{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
+.langSwitch button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:7px 16px;font-weight:900;font-size:13px;cursor:pointer;font-family:inherit;min-height:36px}
+.langSwitch button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.85fr);gap:14px;align-items:start}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.panel h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.panel h2 span{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--accent);border:1px solid var(--line);padding:3px 7px;border-radius:999px}
+.hud{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.stat{background:var(--panel2);border-radius:12px;padding:9px 11px}
+.stat label{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.08em;display:flex;justify-content:space-between}
+.stat b{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--ink)}
+.bar{height:10px;background:color-mix(in srgb, var(--ink) 12%, transparent);border-radius:999px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;border-radius:999px;transition:width .25s}
+#hpBar{background:linear-gradient(90deg,#e63b5e,#fb7185)}
+#manaBar{background:linear-gradient(90deg,#6d4aff,#00c2a8)}
+.statusRow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;min-height:26px}
+.statusChip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:900;border:1px solid}
+.statusChip.buff{background:color-mix(in srgb, var(--good) 14%, var(--panel));border-color:var(--good);color:var(--good)}
+.statusChip.debuff{background:color-mix(in srgb, var(--danger) 12%, var(--panel));border-color:var(--danger);color:var(--danger)}
+.statusChip.none{background:var(--panel2);border-color:var(--line);color:var(--muted)}
+.statusChip b{font-family:"JetBrains Mono",monospace;font-weight:700}
+.scoreRow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.chip{flex:1;min-width:86px;text-align:center;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 6px}
+.chip small{display:block;font-size:10px;opacity:.75;letter-spacing:.1em}
+.chip strong{font-family:"JetBrains Mono",monospace;font-size:18px}
+.canvasWrap{position:relative;border-radius:14px;overflow:hidden;background:var(--canvas-bg);border:1px solid #2e3557;transition:box-shadow .15s,border-color .15s}
+.canvasWrap.chanting{border-color:var(--accent2);box-shadow:0 0 0 3px color-mix(in srgb, var(--accent2) 35%, transparent),0 0 28px rgba(45,212,191,.35)}
+canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;touch-action:none}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:rgba(8,10,24,.72);color:#fff;backdrop-filter:blur(2px)}
+.overlay[hidden]{display:none}
+.overlay h3{font-family:"Shippori Mincho B1",serif;font-size:28px;margin:0 0 8px}
+.overlay p{font-size:14px;line-height:1.7;color:#d6d9f2;margin:0 0 16px;max-width:440px}
+.btn{appearance:none;border:0;border-radius:12px;padding:11px 18px;font-weight:900;font-size:15px;cursor:pointer;background:var(--accent);color:#fff;box-shadow:0 6px 18px rgba(109,74,255,.35)}
+.btn:active{transform:translateY(1px)}
+.btn.secondary{background:var(--panel2);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.chantBar{margin-top:10px}
+.chantBar .bar{height:8px}
+#chantLabel{font-size:12px;color:var(--muted);font-weight:700;min-height:18px}
+.touch{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,52px);gap:6px;justify-content:center;margin-top:12px}
+.touch button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:12px;font-size:18px;font-weight:900;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.touch button.active,.touch button:active{background:var(--accent);color:#fff}
+.touch .blank{visibility:hidden}
+.touchNote{text-align:center;font-size:11px;color:var(--muted);margin-top:6px}
+@media(min-width:861px){.touch{grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,44px)}}
+textarea{width:100%;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;font-size:16px;line-height:1.6;font-family:inherit;resize:vertical;min-height:76px}
+textarea:focus{outline:none;border-color:var(--accent)}
+.castRow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.castRow .btn{flex:1}
+.examples{display:flex;flex-wrap:wrap;gap:7px}
+.examples button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:9px 12px;font-size:12.5px;font-weight:700;cursor:pointer;line-height:1.3;text-align:left}
+.examples button:active{background:var(--accent);color:#fff}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.7}
+pre.json{background:#0d1022;color:#a5f3d0;border-radius:12px;padding:12px;font-family:"JetBrains Mono",monospace;font-size:12px;line-height:1.6;overflow:auto;max-height:300px;margin:0;white-space:pre-wrap;word-break:break-word}
+.effectCard{border:1px dashed var(--accent);background:color-mix(in srgb, var(--accent) 8%, var(--panel));border-radius:12px;padding:11px 12px;font-size:13.5px;line-height:1.7}
+.effectCard strong{color:var(--accent)}
+.side{color:var(--danger);font-weight:700}
+.okNote{color:var(--good);font-weight:700}
+.breakdown{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+@media(max-width:480px){.breakdown{grid-template-columns:1fr}}
+.bdItem{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:6px 9px;font-size:12px;line-height:1.5}
+.bdItem small{display:block;font-size:10px;font-weight:900;letter-spacing:.08em;color:var(--muted)}
+.bdItem.missing{border-style:dashed;color:var(--warn)}
+.bdItem.missing small{color:var(--warn)}
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;font-size:12.5px;line-height:1.6}
+.log li{background:var(--panel2);border-radius:9px;padding:7px 9px}
+.log li:first-child{border:1px solid var(--accent)}
+details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel)}
+details summary{cursor:pointer;font-weight:900;font-size:13.5px;padding:4px 0}
+details label{font-size:12px;font-weight:700;color:var(--muted);display:block;margin:10px 0 4px}
+details input[type="text"]{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 10px;background:var(--bg);color:var(--ink);font-size:14px}
+.check{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;margin-top:10px;cursor:pointer;padding:6px 0}
+.check input{width:20px;height:20px;margin-top:1px;flex:none}
+.howto{font-size:13.5px;line-height:1.85;color:var(--ink)}
+.howto li{margin-bottom:4px}
+kbd{font-family:"JetBrains Mono",monospace;font-size:11px;background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 6px}
+.stack{display:flex;flex-direction:column;gap:14px}
+footer{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.7;text-align:center}
+.toast{position:sticky;top:8px;z-index:5;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;margin-bottom:10px}
+.toast[hidden]{display:none}
+.modeSwitch{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:5px;margin-bottom:10px}
+.modeSwitch button{border:1px solid transparent;background:transparent;color:var(--muted);border-radius:9px;padding:9px 8px;font-weight:900;font-size:13.5px;cursor:pointer;line-height:1.35;font-family:inherit}
+.modeSwitch button small{display:block;font-size:11px;font-weight:700;opacity:.8;margin-top:2px}
+.modeSwitch button[aria-pressed="true"]{background:var(--panel);color:var(--ink);border-color:var(--accent);box-shadow:0 2px 8px rgba(20,20,60,.12)}
+.modeSwitch button[aria-pressed="true"] small{color:var(--accent)}
+.modeDesc{font-size:12.5px;line-height:1.7;color:var(--muted);background:color-mix(in srgb, var(--accent2) 9%, var(--panel));border-radius:10px;padding:9px 11px;margin-bottom:10px}
+.modeDesc strong{color:var(--ink)}
+.modeRadio{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.55;margin-top:8px;cursor:pointer;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.modeRadio input{width:20px;height:20px;margin-top:1px;flex:none}
+.modeRadio small{display:block;color:var(--muted);font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.legend span{font-family:"JetBrains Mono",monospace;font-size:10.5px;font-weight:700;border-radius:6px;padding:3px 7px;color:#0d1022}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+@media(max-width:560px){.slots{grid-template-columns:repeat(2,1fr)}}
+.slot{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:2px;text-align:left;border:2px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:12px;padding:8px 10px;font-family:inherit;cursor:pointer;min-height:64px}
+.slot .k{font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:700;color:var(--accent)}
+.slot .n{font-size:13px;font-weight:900;line-height:1.3;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.slot .m{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--muted)}
+.slot.sel{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent)}
+.slot.unaffordable .m{color:var(--danger);font-weight:700}
+.slot.toobig{opacity:.6}
+.slot.toobig .m{color:var(--danger);text-decoration:line-through}
+.slot.busy{opacity:.7}
+.slot .cdbar{position:absolute;left:0;bottom:0;height:5px;width:0;background:var(--warn);opacity:.85}
+.prepRow{display:none;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.prepRow.show{display:flex}
+.prepRow .btn{padding:9px 14px;font-size:14px}
+.prepInfo{flex:1;min-width:200px;font-size:12px;color:var(--muted);font-family:"JetBrains Mono",monospace;line-height:1.5}
+table.codex{width:100%;border-collapse:collapse;font-size:12.5px;line-height:1.5}
+table.codex td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
+.tag{display:inline-block;font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin:0 4px 3px 0}
+.tag.weak{background:color-mix(in srgb, var(--danger) 16%, var(--panel));color:var(--danger)}
+.tag.res{background:color-mix(in srgb, var(--accent2) 16%, var(--panel));color:var(--accent2)}
+.priceNote{color:var(--danger);font-weight:700;font-size:13px;line-height:1.6;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1><small id="hKicker">WORD → SPEC → MAGIC</small><span id="hTitle">詠唱は仕様書</span></h1>
+      <p class="lead" id="leadText"></p>
+    </div>
+    <div class="topRight">
+      <div class="langSwitch" role="group" aria-label="Language / 言語">
+        <button type="button" id="langJaBtn" aria-pressed="true">日本語 JA</button>
+        <button type="button" id="langEnBtn" aria-pressed="false">English EN</button>
+      </div>
+      <div class="badge"><span class="dot"></span> <span id="badgeText"></span></div>
+    </div>
+  </header>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <div class="layout">
+    <section class="panel" aria-label="Arena">
+      <div class="hud">
+        <div class="stat"><label><span id="hpLabel">HP</span> <b id="hpText">100 / 100</b></label><div class="bar"><i id="hpBar" style="width:100%"></i></div></div>
+        <div class="stat"><label><span id="manaLabel">マナ</span> <b id="manaText">100 / 100</b></label><div class="bar"><i id="manaBar" style="width:100%"></i></div></div>
+        <div class="stat" style="grid-column:1/-1"><label><span id="cdLabel"></span> <b id="cdText">—</b></label><div class="bar"><i id="cdBar" style="width:100%;background:var(--warn)"></i></div></div>
+      </div>
+      <div class="statusRow" id="statusRow" aria-label="Status effects"></div>
+      <div class="scoreRow">
+        <div class="chip"><small id="floorLabel">FLOOR</small><strong id="floorText">—</strong></div>
+        <div class="chip"><small id="scoreLabel">SCORE</small><strong id="scoreText">0</strong></div>
+        <div class="chip"><small id="enemiesLabel"></small><strong id="enemyText">0</strong></div>
+        <div class="chip"><small id="killsLabel"></small><strong id="killText">0</strong></div>
+      </div>
+
+      <div class="canvasWrap">
+        <canvas id="game" width="800" height="600" tabindex="0" aria-label="Game arena"></canvas>
+        <div class="overlay" id="overlay">
+          <h3 id="ovTitle"></h3>
+          <p id="ovText"></p>
+          <button class="btn" id="startBtn" type="button"></button>
+        </div>
+      </div>
+      <div class="legend" id="statusLegend"></div>
+
+      <div class="slots" id="slots" aria-label="Spell slots"></div>
+      <div class="prepRow" id="prepRow">
+        <button class="btn" id="floorBtn" type="button"></button>
+        <button class="btn secondary" id="dummyBtn" type="button"></button>
+        <div class="prepInfo" id="prepInfo"></div>
+      </div>
+
+      <div class="chantBar">
+        <div id="chantLabel"></div>
+        <div class="bar"><i id="chantBar" style="width:0%;background:var(--accent2)"></i></div>
+      </div>
+
+      <div class="touch" aria-label="Touch controls">
+        <span class="blank"></span><button type="button" data-dir="up" aria-label="Up">↑</button><span class="blank"></span>
+        <button type="button" data-dir="left" aria-label="Left">←</button>
+        <button type="button" data-dir="dash" aria-label="Dash" style="font-size:12px">DASH</button>
+        <button type="button" data-dir="right" aria-label="Right">→</button>
+        <span class="blank"></span><button type="button" data-dir="down" aria-label="Down">↓</button><span class="blank"></span>
+      </div>
+      <p class="touchNote" id="touchNote"></p>
+      <div class="castRow">
+        <button class="btn secondary" id="pauseBtn" type="button" disabled></button>
+        <button class="btn secondary" id="restartBtn" type="button" disabled></button>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-label="Spell input">
+        <h2><span id="castHeading" style="border:0;padding:0;font-family:inherit;font-size:15px;color:var(--ink)"></span> <span>CAST</span></h2>
+        <label for="spellInput" id="spellLabel" style="font-size:13px;font-weight:700;display:block;margin-bottom:6px"></label>
+        <textarea id="spellInput" maxlength="60"></textarea>
+        <div class="castRow">
+          <button class="btn" id="castBtn" type="button"></button>
+          <button class="btn secondary" id="clearBtn" type="button"></button>
+        </div>
+        <p class="hint" id="spellHint"></p>
+        <h2 style="margin-top:14px"><span id="examplesHeading" style="border:0;padding:0;font-family:inherit;font-size:15px;color:var(--ink)"></span> <span>EXAMPLES</span></h2>
+        <div class="examples" id="examples"></div>
+      </section>
+
+      <section class="panel" aria-label="Interpretation">
+        <h2><span id="specHeading"></span> <span>JSON</span></h2>
+        <div class="effectCard" id="effectCard"></div>
+        <div style="height:10px"></div>
+        <pre class="json" id="jsonOut"></pre>
+      </section>
+
+      <section class="panel" aria-label="Bestiary">
+        <h2><span id="codexHeading"></span> <span>CODEX</span></h2>
+        <div id="codex"></div>
+      </section>
+
+      <section class="panel" aria-label="Battle log">
+        <h2><span id="logHeading"></span> <span>LOG</span></h2>
+        <ul class="log" id="log"></ul>
+      </section>
+
+      <details>
+        <summary id="settingsSummary"></summary>
+        <p style="font-size:13px;font-weight:900;margin:8px 0 2px" id="settingsLangTitle"></p>
+        <label class="modeRadio"><input type="radio" name="langSetting" value="ja" checked> <span><strong>日本語</strong><small>UI・例文・詠唱解釈すべて日本語。英語の技名も解釈できます。</small></span></label>
+        <label class="modeRadio"><input type="radio" name="langSetting" value="en"> <span><strong>English</strong><small>Full English UI and examples. Japanese spell names still work too.</small></span></label>
+        <p style="font-size:13px;font-weight:900;margin:14px 0 2px">Ollama</p>
+        <p class="hint" id="ollamaHint"></p>
+        <label for="ollamaUrl">Endpoint</label>
+        <input type="text" id="ollamaUrl" value="http://localhost:11434" autocomplete="off">
+        <label for="ollamaModel">Model</label>
+        <input type="text" id="ollamaModel" value="qwen3.5:4b" autocomplete="off">
+        <label class="check"><input type="checkbox" id="useOllama" checked> <span id="useOllamaText"></span></label>
+        <label class="check"><input type="checkbox" id="ollamaReason"> <span id="ollamaReasonText"></span></label>
+        <p class="hint" id="ollamaStatus"></p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn secondary" id="cacheClearBtn" style="font-size:13px;padding:8px 12px"></button><span class="hint" id="cacheCount"></span></div>
+      </details>
+
+      <section class="panel" aria-label="How to play">
+        <h2><span id="howtoHeading"></span> <span>HOW TO</span></h2>
+        <ul class="howto" id="howtoList"></ul>
+      </section>
+    </div>
+  </div>
+
+  <footer id="footerText"></footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== PART 1: config / helpers / data ===================== */
+var VIEW_W=800, VIEW_H=600, WORLD_W=1600, WORLD_H=1200;
+/* ---- everything you may want to tune lives here ---- */
+var CFG={
+  gameSpeed:0.8,        /* whole game runs at this fraction of real time (buff/debuff time feels longer) */
+  chantSlow:0.15,       /* time scale while typing / waiting for the AI during a floor */
+  hpMax:100,
+  speed:260,            /* player move speed (px per game-second) */
+  manaBase:100, manaPerFloor:8,
+  manaRegen:1,        /* mana per REAL second (1 per 2 sec) */
+  prepManaRegen:12,     /* fast refill in the prep room so you can test spells */
+  bossEvery:5,
+  clearHeal:10,         /* HP restored when a floor is cleared */
+  freeCd:1.2,           /* cooldown after an improvised (free) chant, game-seconds */
+  slotCount:4,
+  cdBase:3, cdPerMana:0.22,   /* slot cooldown = base + cost * perMana */
+  extraCostMul:0.7,     /* 2nd effect of a spell costs 70% */
+  enemyHpPerFloor:0.12, enemyDmgPerFloor:0.06,
+  durMulBoss:0.4        /* crowd-control duration against bosses */
+};
+var canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+var $=function(id){return document.getElementById(id)};
+var spellInput=$('spellInput'), castBtn=$('castBtn'), jsonOut=$('jsonOut'), effectCard=$('effectCard'),
+    logEl=$('log'), chantLabel=$('chantLabel'), chantBar=$('chantBar'), toast=$('toast'),
+    overlay=$('overlay'), ovTitle=$('ovTitle'), ovText=$('ovText'), startBtn=$('startBtn');
+var lang='ja';
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function rnd(a,b){ return a+Math.random()*(b-a); }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function r1(v){ return Math.round(v*10)/10; }
+function hashStr(s){ var h=2166136261; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+/* ---------------- elements ---------------- */
+var ELEMENTS={
+  fire:   {ja:'火', en:'Fire',    color:'#f97316'},
+  ice:    {ja:'氷', en:'Ice',     color:'#7dd3fc'},
+  thunder:{ja:'雷', en:'Thunder', color:'#facc15'},
+  poison: {ja:'毒', en:'Poison',  color:'#a3e635'},
+  earth:  {ja:'地', en:'Earth',   color:'#b45309'},
+  wind:   {ja:'風', en:'Wind',    color:'#5eead4'},
+  plain:  {ja:'無', en:'Plain',   color:'#cbd5e1'}
+};
+var ELEM_IDS=Object.keys(ELEMENTS);
+function elName(id){ return ELEMENTS[id]?ELEMENTS[id][lang]:id; }
+
+/* ---------------- effects (the whitelist) ---------------- */
+var EFFECTS={
+  slide:     {kind:'attack', el:'wind',    ja:'滑走',     en:'Slide',     dJa:'敵を一方向へ吹き飛ばす', dEn:'Blasts enemies in one direction'},
+  freeze:    {kind:'attack', el:'ice',     ja:'凍結',     en:'Freeze',    dJa:'敵の動きを止める', dEn:'Stops enemies in place'},
+  explode:   {kind:'attack', el:'fire',    ja:'爆発',     en:'Explode',   dJa:'自分の周囲に範囲ダメージ＋ノックバック', dEn:'Area damage + knockback around you'},
+  gravity:   {kind:'attack', el:'plain',   ja:'重力',     en:'Gravity',   dJa:'敵を中心へ引き寄せて足止め', dEn:'Pulls enemies to the center and pins them'},
+  swap:      {kind:'attack', el:'plain',   ja:'位置交換', en:'Swap',      dJa:'最も近い敵と場所を入れ替える', dEn:'Swaps places with the nearest enemy'},
+  damage:    {kind:'attack', el:'thunder', ja:'雷撃',     en:'Lightning', dJa:'雷でダメージを与える', dEn:'Strikes with lightning'},
+  earth:     {kind:'attack', el:'earth',   ja:'地・岩',   en:'Earth',     dJa:'岩や大地で打撃＋足止め', dEn:'Rock and earth: damage + stun'},
+  impact:    {kind:'attack', el:'plain',   ja:'無属性打撃', en:'Plain Impact', dJa:'属性のない弱い打撃（手がかりがない時）', dEn:'A weak elementless hit (used when there is no clue)'},
+  projectile:{kind:'attack', el:'plain',   ja:'弾',       en:'Projectile',dJa:'弾を撃つ（ランダム／周回／追尾）', dEn:'Fires projectiles (random / orbiting / homing)'},
+  zone:      {kind:'attack', el:'fire',    ja:'設置',     en:'Placed',    dJa:'床やビーコンを設置する', dEn:'Places a burning floor or a strike beacon'},
+  execute:   {kind:'attack', el:'plain',   ja:'即死',     en:'Execute',   dJa:'問答無用で倒す（必ず代償あり／ボスは大ダメージ止まり）', dEn:'Kills outright (always has a price; bosses only take heavy damage)'},
+  heal:      {kind:'buff',   el:'plain',   ja:'回復',     en:'Heal',      dJa:'HPを即回復する（マナ消費が重い）', dEn:'Restores HP instantly (costly)', self:true},
+  regen:     {kind:'buff',   el:'plain',   ja:'再生',     en:'Regen',     dJa:'しばらくHPが少しずつ回復', dEn:'HP regenerates over time', self:true},
+  shield:    {kind:'buff',   el:'plain',   ja:'盾',       en:'Shield',    dJa:'一定時間ダメージ無効', dEn:'Blocks all damage for a while', self:true},
+  haste:     {kind:'buff',   el:'plain',   ja:'加速',     en:'Haste',     dJa:'一定時間、移動速度アップ', dEn:'Move faster for a while', self:true},
+  empower:   {kind:'buff',   el:'plain',   ja:'攻撃強化', en:'Empower',   dJa:'一定時間、与ダメージ1.5倍', dEn:'Deal 1.5x damage for a while', self:true},
+  focus:     {kind:'buff',   el:'plain',   ja:'魔力回復', en:'Focus',     dJa:'一定時間、マナ回復量アップ', dEn:'Mana regenerates faster for a while', self:true},
+  slow:      {kind:'debuff', el:'plain',   ja:'鈍化',     en:'Slow',      dJa:'敵の移動速度を下げる', dEn:'Enemies move slower'},
+  weaken:    {kind:'debuff', el:'plain',   ja:'弱体',     en:'Weaken',    dJa:'敵の攻撃力を下げる', dEn:'Enemy attacks hit softer'},
+  vulnerable:{kind:'debuff', el:'plain',   ja:'脆弱',     en:'Vulnerable',dJa:'敵の被ダメージ1.5倍', dEn:'Enemies take 1.5x damage'},
+  poison:    {kind:'debuff', el:'poison',  ja:'毒',       en:'Poison',    dJa:'低ダメージの継続ダメージ（間隔はAIが指定）', dEn:'Low damage over time (the tick interval is set by the AI)'}
+};
+var WHITELIST=Object.keys(EFFECTS);
+function effName(id){ return EFFECTS[id][lang]; }
+function effDesc(id){ return lang==='ja'?EFFECTS[id].dJa:EFFECTS[id].dEn; }
+
+/* [key, default at power 2, min, max, scalesWithPower] */
+var PARAMS={
+  slide:[['damage',10,0,40,1]],
+  freeze:[['duration',4.5,1,10,1]],
+  explode:[['damage',48,5,160,1],['radius',200,100,320,0]],
+  gravity:[['duration',4.5,1,10,1]],
+  swap:[],
+  damage:[['damage',22,3,100,1]],
+  earth:[['damage',18,3,80,1],['duration',1.4,0.3,4,1]],
+  impact:[['damage',14,2,60,1]],
+  projectile:[['damage',14,1,80,1],['count',5,1,16,0],['pierce',1,1,8,0],['bounce',0,0,5,0],['size',8,4,30,0],['duration',3.5,1.5,10,0]],
+  zone:[['damage',7,1,80,1],['duration',7,2,16,1],['radius',95,30,200,0],['interval',0.5,0.2,2,0],['delay',1.6,0.5,5,0],['count',4,1,10,0]],
+  execute:[],
+  heal:[['amount',30,5,100,1]],
+  regen:[['amount',36,8,100,1],['duration',8,3,16,0]],
+  shield:[['duration',4.5,1,10,1]],
+  haste:[['duration',9,2,20,1]],
+  empower:[['duration',9,2,20,1]],
+  focus:[['rate',1.5,0.5,4,0],['duration',10,3,20,1]],
+  slow:[['duration',9,2,20,1]],
+  weaken:[['duration',9,2,20,1]],
+  vulnerable:[['duration',9,2,20,1]],
+  poison:[['damage',3,1,12,1],['interval',1,0.25,3,0],['duration',9,3,20,1]]
+};
+var PMUL=[0,0.7,1,1.45];
+var PATTERNS=['random','orbit','homing'];
+var ZONE_KINDS=['floor','beacon'];
+var PLABEL={
+  ja:{damage:'ダメージ',duration:'時間',radius:'範囲',count:'数',pierce:'貫通',bounce:'反射',size:'大きさ',interval:'間隔',delay:'遅延',amount:'量',rate:'マナ/秒'},
+  en:{damage:'Damage',duration:'Duration',radius:'Radius',count:'Count',pierce:'Pierce',bounce:'Bounce',size:'Size',interval:'Interval',delay:'Delay',amount:'Amount',rate:'Mana/s'}
+};
+function paramDef(id,key){ var L=PARAMS[id]||[]; for(var i=0;i<L.length;i++) if(L[i][0]===key) return L[i]; return null; }
+function roundParam(key,v){
+  if(key==='count'||key==='pierce'||key==='bounce') return Math.round(v);
+  if(key==='damage'||key==='amount'||key==='radius'||key==='size') return Math.round(v);
+  return r1(v);
+}
+
+/* A complete numeric spec for one effect. opt: {element,target,direction,pattern,zone} */
+function defSpec(id,power,opt){
+  opt=opt||{}; power=clamp(Math.round(power)||2,1,3);
+  var m=PMUL[power], d=EFFECTS[id];
+  var s={effect:id,power:power,element:d.el,target:d.self?'self':'all'};
+  (PARAMS[id]||[]).forEach(function(p){
+    var v=p[1]*(p[4]?m:1);
+    s[p[0]]=roundParam(p[0],clamp(v,p[2],p[3]));
+  });
+  if(opt.element&&ELEMENTS[opt.element]) s.element=opt.element;
+  if(opt.target==='nearest'&&!d.self) s.target='nearest';
+  if(id==='slide') s.direction=opt.direction||pick(['left','right','up','down']);
+  if(id==='projectile') s.pattern=PATTERNS.indexOf(opt.pattern)>=0?opt.pattern:'random';
+  if(id==='zone'){
+    s.zone=ZONE_KINDS.indexOf(opt.zone)>=0?opt.zone:'floor';
+    if(s.zone==='beacon'){ s.damage=roundParam('damage',clamp(40*m,1,80)); s.radius=55; s.count=4; s.delay=1.6; }
+  }
+  if(id==='damage'&&opt.target==='nearest') s.damage=roundParam('damage',clamp(s.damage*2.4,3,100));
+  return s;
+}
+/* Apply (clamped) numbers from the AI or from hint modifiers onto a spec. */
+function mergeSpec(s,src){
+  if(!src) return s;
+  (PARAMS[s.effect]||[]).forEach(function(p){
+    var k=p[0], v=parseFloat(src[k]);
+    if(isFinite(v)) s[k]=roundParam(k,clamp(v,p[2],p[3]));
+  });
+  if(s.effect==='zone'&&s.zone==='beacon'){ s.radius=clamp(s.radius,30,90); s.delay=clamp(s.delay,0.5,3); s.count=clamp(s.count,1,8); }
+  if(s.effect==='zone'&&s.zone==='floor'){ s.radius=clamp(s.radius,50,200); }
+  if(src.element&&ELEMENTS[src.element]) s.element=src.element;
+  if(src.target==='nearest'&&!EFFECTS[s.effect].self) s.target='nearest';
+  if(s.effect==='projectile'&&PATTERNS.indexOf(src.pattern)>=0) s.pattern=src.pattern;
+  if(s.effect==='slide'&&['left','right','up','down'].indexOf(src.direction)>=0) s.direction=src.direction;
+  return s;
+}
+/* ---------------- mana cost model: cost follows the numbers, so big numbers are expensive ---------------- */
+function costOf(s){
+  var c=0;
+  switch(s.effect){
+    case 'slide': c=8+s.damage*0.5; break;
+    case 'freeze': c=8+s.duration*2.2; break;
+    case 'gravity': c=8+s.duration*2.2; break;
+    case 'explode': c=6+s.damage*0.36*(s.radius/200); break;
+    case 'swap': c=14; break;
+    case 'damage': c=s.target==='nearest'?6+s.damage*0.3:6+s.damage*0.55; break;
+    case 'earth': c=6+s.damage*0.45+s.duration*3; break;
+    case 'impact': c=4+s.damage*0.45; break;
+    case 'projectile':
+      var pot=s.count*s.damage*(1+0.35*(s.pierce-1))*(1+0.25*s.bounce)*(0.8+s.size/40);
+      c=6+pot*0.2+s.duration*0.4; break;
+    case 'zone':
+      if(s.zone==='beacon') c=6+s.count*s.damage*0.16+(s.radius-55)*0.05;
+      else c=6+(s.damage/s.interval)*s.duration*(s.radius/95)*0.22*0.5;
+      break;
+    case 'poison': c=8+(s.damage*s.duration/s.interval)*0.35*(s.target==='nearest'?0.6:1); break;
+    case 'heal': c=6+s.amount*0.95; break;
+    case 'regen': c=6+s.amount*0.9; break;
+    case 'shield': c=8+s.duration*2.2; break;
+    case 'haste': c=6+s.duration*1.0; break;
+    case 'empower': c=8+s.duration*1.3; break;
+    case 'focus': c=4+s.rate*s.duration*0.5; break;
+    case 'slow': case 'weaken': case 'vulnerable': c=6+s.duration*1.3; break;
+    case 'execute': c=s.target==='all'?44:22; break;
+  }
+  return c;
+}
+
+/* ---------------- price of an instant kill ---------------- */
+var PRICE_IDS=['slow_self','weak_self','vuln_self','frozen_self','hp_loss','mana_loss','cd_up'];
+var PRICE_MAG={slow_self:12, weak_self:12, vuln_self:10, frozen_self:3.5, hp_loss:35, mana_loss:40, cd_up:15}; /* strong values; weak = half */
+function priceLabel(it){
+  var f=it.strong?1:0.5, m=PRICE_MAG[it.id]*f, ja=lang==='ja';
+  var L={
+    slow_self:ja?'自分が鈍化 '+r1(m)+'秒':'You are slowed '+r1(m)+'s',
+    weak_self:ja?'自分が弱体（与ダメ×0.6）'+r1(m)+'秒':'You are weakened (x0.6 dmg) '+r1(m)+'s',
+    vuln_self:ja?'自分が脆弱（被ダメ×1.5）'+r1(m)+'秒':'You are vulnerable (x1.5 taken) '+r1(m)+'s',
+    frozen_self:ja?'自分が足止め '+r1(m)+'秒':'You are frozen '+r1(m)+'s',
+    hp_loss:ja?'HP -'+Math.round(m):'HP -'+Math.round(m),
+    mana_loss:ja?'マナ -'+Math.round(m):'Mana -'+Math.round(m),
+    cd_up:ja?'全スロットのCD +'+Math.round(m)+'秒':'All slot cooldowns +'+Math.round(m)+'s'
+  };
+  return (it.strong?(ja?'【強】':'[strong] '):(ja?'【弱】':'[mild] '))+L[it.id];
+}
+/* Deterministic per name, so a cached judgment always has the same price. */
+function makePrice(name,given){
+  var h=hashStr(name), lucky=(h%100)<15, need=lucky?2:4, items=[], seen={};
+  (given||[]).forEach(function(id){ if(PRICE_IDS.indexOf(id)>=0&&!seen[id]){ seen[id]=1; items.push({id:id,strong:!lucky}); } });
+  var i=0;
+  while(items.length*(lucky?1:2)<need&&i<20){
+    var id=PRICE_IDS[(h+i*3)%PRICE_IDS.length]; i++;
+    if(seen[id]) continue; seen[id]=1; items.push({id:id,strong:!lucky});
+  }
+  var pts=0; items.forEach(function(it){ pts+=it.strong?2:1; });
+  return {items:items,pts:pts,need:need,lucky:lucky};
+}
+
+/* ---------------- enemies ---------------- */
+var ENEMY_TYPES={
+  slime: {ja:'スライム',en:'Slime',     hp:38, speed:62, r:15,dmg:9, color:'#ff7a59',min:1,w:4,ai:'chase', res:{},
+          dJa:'ふつうの敵。耐性なし。',dEn:'Plain enemy. No resistances.'},
+  bat:   {ja:'コウモリ',en:'Bat',       hp:22, speed:125,r:12,dmg:7, color:'#a78bfa',min:2,w:2,ai:'chase', res:{earth:0.5,wind:1.5},
+          dJa:'速い。地面系は当たりにくく、風に弱い。',dEn:'Fast. Dodges earth, weak to wind.'},
+  archer:{ja:'弓兵',en:'Archer',       hp:30, speed:70, r:14,dmg:6, color:'#fbbf24',min:3,w:2,ai:'shooter',shot:9,fireEvery:2.4,shotColor:'#fde68a',res:{poison:1.3},
+          dJa:'距離をとって矢を撃つ。毒に弱い。',dEn:'Keeps its distance and shoots. Weak to poison.'},
+  imp:   {ja:'火の精',en:'Fire Imp',   hp:34, speed:78, r:14,dmg:9, color:'#f97316',min:3,w:2,ai:'shooter',shot:8,fireEvery:2.8,shotColor:'#fb923c',res:{fire:0.25,ice:1.6},
+          dJa:'火の玉を撃つ。火にほぼ無効、氷に弱い。',dEn:'Shoots fireballs. Nearly immune to fire, weak to ice.'},
+  frost: {ja:'氷の精',en:'Frost Wisp', hp:36, speed:70, r:14,dmg:10,color:'#7dd3fc',min:4,w:2,ai:'chase', res:{ice:0.25,fire:1.6,thunder:1.2},
+          dJa:'氷にほぼ無効、火に弱い。',dEn:'Nearly immune to ice, weak to fire.'},
+  golem: {ja:'ゴーレム',en:'Golem',    hp:110,speed:38, r:24,dmg:16,color:'#94a3b8',min:4,w:1.5,ai:'chase',res:{plain:0.5,earth:0.4,poison:0.3,wind:1.5},
+          dJa:'硬くて遅い。物理・地・毒が効きにくく、風に弱い。',dEn:'Tough and slow. Resists plain/earth/poison, weak to wind.'},
+  wraith:{ja:'亡霊',en:'Wraith',       hp:46, speed:82, r:15,dmg:10,color:'#c4b5fd',min:6,w:1.5,ai:'chase',res:{plain:0.3,earth:0.3,poison:0.2,thunder:1.5,fire:1.3},
+          dJa:'物理・地・毒がほぼ無効。雷と火に弱い。',dEn:'Nearly immune to plain/earth/poison. Weak to thunder and fire.'}
+};
+var BOSS_TYPES=[
+  {key:'rockking',ja:'巨岩王',en:'Rock King',   hp:420,speed:44,r:38,dmg:20,color:'#a16207',ring:10,ringEvery:3.6,res:{earth:0.3,plain:0.6,wind:1.5,thunder:1.3},
+   dJa:'岩の弾を全方位に放つ。地・物理に強く、風と雷に弱い。',dEn:'Fires rings of rock shards. Resists earth/plain, weak to wind and thunder.'},
+  {key:'inferno', ja:'炎獄の主',en:'Inferno Lord',hp:480,speed:52,r:36,dmg:22,color:'#dc2626',ring:12,ringEvery:3.2,res:{fire:0.2,ice:1.6,poison:0.6},
+   dJa:'火の弾を放つ。火にほぼ無効、氷に弱い。',dEn:'Fires rings of fire. Nearly immune to fire, weak to ice.'},
+  {key:'frostq',  ja:'氷晶の女王',en:'Frost Queen',hp:460,speed:50,r:36,dmg:22,color:'#38bdf8',ring:12,ringEvery:3.2,res:{ice:0.2,fire:1.6,thunder:1.2},
+   dJa:'氷の弾を放つ。氷にほぼ無効、火に弱い。',dEn:'Fires rings of ice. Nearly immune to ice, weak to fire.'},
+  {key:'voidw',   ja:'虚無の亡霊',en:'Void Wraith',hp:520,speed:58,r:34,dmg:24,color:'#7c3aed',ring:14,ringEvery:2.8,res:{plain:0.2,earth:0.2,poison:0.2,thunder:1.5,fire:1.3},
+   dJa:'素早い弾幕。物理・地・毒が効かず、雷と火に弱い。',dEn:'Dense, fast barrages. Immune-ish to plain/earth/poison; weak to thunder and fire.'}
+];
+function bossFor(floorN){ var i=Math.floor(floorN/CFG.bossEvery)-1; return BOSS_TYPES[((i%BOSS_TYPES.length)+BOSS_TYPES.length)%BOSS_TYPES.length]; }
+function manaMaxFor(floorN){ return CFG.manaBase+CFG.manaPerFloor*Math.max(0,floorN-1); }
+
+/* ---------------- spell examples ---------------- */
+var EXAMPLES={
+  ja:['ファイアボール','追尾する氷の矢','雷の柱','溶岩の床','流星群','周回する炎の輪','毒針','連弾ショット','氷結牢獄','雷霆万鈞','猛毒霧','疾風加速','衰弱の呪い','破甲の印','再生の加護','聖域結界','治癒の泉','魔力の瞑想','岩雪崩','星影転移','滅殺の呪文'],
+  en:['Fireball','Homing Ice Arrow','Pillar of Lightning','Lava Floor','Meteor Shower','Orbiting Flame Ring','Venom Dart','Barrage Shot','Frost Prison','Thunderfall','Venom Mist','Haste Gale','Enfeeble Hex','Sunder Armor','Regen Blessing','Sanctuary Aegis','Healing Spring','Mana Meditation','Ice Avalanche','Starshadow Swap','Spell of Annihilation']
+};
+
+/* ===================== PART 1b: i18n ===================== */
+var I={
+  ja:{
+    docTitle:'詠唱は仕様書 試作版 / Chant Is the Spec',
+    title:'詠唱は仕様書',
+    lead:'剣を選ぶゲームじゃない。<strong>言葉で魔法の仕様を書く</strong>ゲーム。技名を唱えると、AIが意味を読み取って効果と数値を決める。<strong>準備時間</strong>にダミー相手で技を試し、4つの呪文枠にセットして、フロアに挑もう。5フロアごとにボスが待っている。',
+    badge:'試作版 v2',
+    manaLabel:'マナ', cdLabel:'自由詠唱のクールダウン', enemiesLabel:'残り敵', killsLabel:'撃破',
+    ovTitle:'仕様書を、詠唱せよ。',
+    ovText:'まずは準備時間。動かないダミーに呪文を撃って、マナで何ができるか確かめよう。4つの呪文枠に好きな技をセットできる（枠ごとにクールタイム）。準備ができたら「フロア開始」。5フロアごとにボスがいて、倒すと次の準備時間になる。',
+    start:'▶ ゲーム開始', retry:'↻ もう一度挑戦', pause:'一時停止', resume:'再開する', restart:'最初からやり直す',
+    touchNote:'<kbd>W A S D</kbd> / <kbd>矢印キー</kbd> 移動 ・ <kbd>Shift</kbd> / <kbd>Space</kbd> ダッシュ ・ <kbd>1</kbd>〜<kbd>4</kbd> 呪文枠 ・ <kbd>Enter</kbd> 自由詠唱 ・ 準備中は <kbd>F</kbd> でフロア開始',
+    idle:'待機中 — Enterで詠唱、1〜4で呪文枠を発動',
+    readyLog:'準備完了。「ゲーム開始」を押すと準備時間が始まります。ダミー相手に好きなだけ呪文を試せます。',
+    paused:'一時停止中', resumed:'再開しました', you:'あなた',
+
+    castHeadingPrep:function(n){return '呪文枠 '+n+' に登録'}, castHeadingFloor:'自由詠唱',
+    labelPrep:function(n){return '枠'+n+'にセットする技名（登録するとすぐ試し撃ちされます）'},
+    labelFloor:'技名を入力（Enterで発動。AIの判断を待つ間、時間がゆっくりになります）',
+    btnRegister:'✦ 登録して試す', btnCastFree:'✦ 自由詠唱（Enter）',
+    hintPrep:'準備中は、入力した技名が<strong>選んでいる枠</strong>に登録されます。登録した時点でAIが判断を済ませるので、フロア中は待ち時間なしで撃てます。枠の切り替えは <kbd>Tab</kbd> かクリック。',
+    hintFloor:'<kbd>1</kbd>〜<kbd>4</kbd> で登録済みの呪文を即発動（枠ごとに固有のクールタイム）。<kbd>Enter</kbd> の自由詠唱は何でも唱えられる代わりに、AIの判断待ちが入り、全体クールタイム（約1.2秒）があります。',
+    placeholder:'例：いわなだれ、追尾する氷の矢、溶岩の床、滅殺の呪文',
+    clear:'消す',
+    noSpell:'まだ詠唱していません。技名を唱えると、AIが決めた効果・数値・代償がここに出ます。',
+    jsonPlaceholder:'// 詠唱すると、許可リスト内の効果だけに変換された\n// JSON仕様書がここに表示されます',
+    specHeading:'解釈された仕様書', codexHeading:'敵図鑑（属性耐性）', logHeading:'戦闘ログ', howtoHeading:'遊び方', examplesHeading:'お試し技名',
+
+    settings:'⚙ 設定（言語 / Ollama接続）', settingsLang:'表示言語 / Language',
+    ollamaHint:'ローカルの <code>ollama</code>（標準は <code>qwen3.5:4b</code>）が技名の「意味」を読み取り、効果と数値を決めます。使える効果は許可リストに限定されます。届かない場合や25秒で返らない場合は、辞書による解釈に自動で切り替わります。同じ技名は結果が保存され、2回目以降は即発動します。HTMLをファイルで開く場合は、Ollama側の環境変数 <code>OLLAMA_ORIGINS</code> に <code>*</code> を設定してください。',
+    useOllama:'Ollamaで解釈を試みる（失敗したら辞書解釈を使う）',
+    ollamaReason:'AIの判断理由も出力する（その分だけ遅くなります）',
+    ollamaLocal:'状態：辞書解釈モード', ollamaAsking:'状態：Ollamaへ問い合わせ中…',
+    footer:'試作版です。技名は、Ollamaを有効にした場合のみ設定したエンドポイントへ送信されます。それ以外はすべてブラウザ内で処理されます。',
+
+    ready:'詠唱可能', casting:'詠唱中…', cdLeft:function(s){return 'あと '+s+' 秒'}, noStatus:'状態異常・バフなし',
+    chantOn:'詠唱モード：技名を入力して Enter で発動 ／ Esc でキャンセル（時間がゆっくり進みます）',
+    chantCancel:'詠唱をキャンセルしました',
+    chantBanner:'詠唱中（時間スロー）  Enter＝発動 / Esc＝取消',
+    enterHint:'[Enter] 自由詠唱 ／ [1-4] 呪文枠', enterHintPrep:'[Enter] 入力 ／ [Tab] 枠切替 ／ [1-4] 試し撃ち ／ [F] フロア開始',
+    thinkBanner:'AIが詠唱を解釈中…（時間スロー）', chantingFree:'詠唱中… 技名から効果を決めています',
+    prepBanner:'準備時間：ダミーで技を試して、4つの呪文枠を整えよう',
+    prepTop:function(n){return '準備時間 ─ 次は '+n+'F'},
+    enterName:'技名を入力してください', onCooldown:'クールダウン中です（少し間隔をあけて）',
+
+    slotEmpty:'（空き）', slotBusy:'判断中…',
+    floorBtn:function(n,boss){return boss?('☠ '+n+'F ボスに挑む（F）'):('▶ '+n+'F を開始（F）')},
+    dummyBtn:function(name){return '🎯 ダミー切替：'+name},
+    prepInfo:function(name,total,dps,max){return '['+name+'] 累計ダメージ '+total+' ／ 直近の毎秒 '+dps+' ／ 1発最大 '+max},
+    slotEmptyToast:function(n){return '枠'+n+'は空きです。準備時間に技名を登録しましょう'},
+    slotBusyToast:'この枠はまだAIが判断中です',
+    slotCdToast:function(s){return 'この枠はクールタイム中（あと '+s+' 秒）'},
+    prepOnly:'呪文枠への登録は準備時間のみ可能です。フロア中は自由詠唱（Enter）を使えます',
+
+    noMana:function(cost,cur){return 'マナ不足で不発（必要 '+cost+' / 現在 '+cur+'）'},
+    fired:function(name,names,src){return '発動：'+name+'（'+names+' / '+src+'）'},
+    srcOllama:'Ollama', srcLocal:'辞書解釈', savedTag:'・保存済み', deathMark:'即死！',
+    logPrep:function(n){return '準備時間。ダミーで技を試して、次の'+n+'Fに備えよう'},
+    logBossPrep:function(f){return f+'F クリア！準備時間です（HPとマナが全回復）'},
+    logFloor:function(n,c,boss){return n+'F 開始 — 敵 '+c+'体'+(boss?'（ボス戦！）':'')},
+    bossToast:function(n,name){return '☠ '+n+'F ボス：'+name},
+    logClear:function(f){return f+'F クリア！マナの最大値が増えた'},
+    logFizzle:function(name,cost,cur){return '不発：'+name+'（マナ '+cost+' 必要 / 現在 '+cur+'）'},
+    logCast:function(name,names,cost,slotNo){return (slotNo?('枠'+slotNo+'：'):'自由詠唱：')+name+' → '+names+'（MP '+cost+'）'},
+    logRegister:function(slotNo,text,names,cost){return '枠'+slotNo+' に登録：'+text+' → '+names+'（MP '+cost+'）'},
+    gameStart:'ゲーム開始。まずは準備時間です。',
+    gameOver:'ゲームオーバー',
+    gameOverText:function(f,s,k){return f+'F まで到達、スコア '+s+'（撃破 '+k+'体）。属性耐性を図鑑で確認して、枠の組み合わせを変えてみよう。'},
+
+    patternLabel:function(p){return {random:'ランダム',orbit:'周回',homing:'追尾'}[p]||p},
+    zoneLabel:function(z){return {floor:'設置：床',beacon:'設置：ビーコン'}[z]||z},
+    targetNearest:'最も近い敵', targetAll:'敵全員', direction:'方向',
+    tooBig:function(cost,max){return '⚠ コスト '+cost+' は現在のマナ最大値 '+max+' を超えています。フロアを進めてマナ最大値を増やすまで撃てません。'},
+    priceTitle:'⚠ 代償：', priceLucky:'（運が良く軽い代償で済んだ）',
+    codexNone:'耐性なし', codexNote:'▲＝弱点（被ダメージ増）／▼＝耐性（被ダメージ減）。★はボス。',
+
+    howto:[
+      '<strong>流れ：</strong>準備時間 → フロア開始 → 敵を全滅 → 次のフロア。<strong>5フロアごとにボス</strong>が出て、倒すとHP・マナが全回復して準備時間になります。ふだんのフロア後は少しだけHPが回復し、<strong>マナ最大値は1フロアごとに増えます</strong>（マナは持ち越し）。',
+      '<strong>準備時間：</strong>ダミーが動かずに立っています。技名を入力すると、選んでいる枠に登録されてすぐ試し撃ちできます。マナは準備中だけ急速に回復します。ダミー切替で耐性の違う相手に試せて、与ダメージの累計も見られます。<kbd>F</kbd> かボタンでフロア開始。',
+      '<strong>4つの呪文枠：</strong>登録した技は <kbd>1</kbd>〜<kbd>4</kbd> ですぐ発動（AIの待ち時間なし）。枠ごとにクールタイムがあり、強い技ほど長くなります。登録は準備時間中にやり直せます。保存されるので、次回起動時も残ります。',
+      '<strong>自由詠唱：</strong>フロア中に <kbd>Enter</kbd> で好きな技名を唱えられます。AIの判断待ちが入り（時間がゆっくりになります）、全体クールタイムも約1.2秒あります。<kbd>Esc</kbd> でキャンセル。',
+      '<strong>効果の種類：</strong>滑走／凍結／爆発／重力／入替／雷撃／地／無属性打撃。<strong>弾</strong>（ランダム・周回・追尾。ダメージ・貫通・持続・反射・大きさ・数）。<strong>設置</strong>（燃える床／しばらく後に雷や光線が落ちるビーコン）。バフ＝加速／攻撃強化／再生／回復／盾／マナ回復。デバフ＝鈍化／弱体／脆弱／毒。',
+      '<strong>属性と耐性：</strong>火・氷・雷・毒・地・風・無。敵にはそれぞれ耐性と弱点があります（図鑑で確認）。弱点属性は大ダメージ、耐性属性は軽減されます。複数の言葉があれば効果が組み合わさります（例：岩雪崩＝地＋凍結）。',
+      '<strong>毒・回復・即死：</strong>毒は1回のダメージが低く、間隔はAIが決めます。回復はマナを多く使います。<strong>即死系</strong>は必ず<strong>代償</strong>を払います：デバフ2〜3個、HP・マナの消費、全呪文枠のクールタイム延長など。ボスには最大HPの25%ダメージまでしか入りません。',
+      '<strong>マナ：</strong>回復は毎秒0.5（2秒で1）とゆっくり。コストが現在のマナ最大値を超える技は撃てません。マナ回復バフで回復量を増やせます。',
+      '<strong>操作：</strong><kbd>WASD</kbd>か<kbd>矢印キー</kbd>で移動、<kbd>Shift</kbd>/<kbd>Space</kbd>でダッシュ。マップは広く、ミニマップが右上に出ます。',
+      '<strong>日英対応：</strong>右上の JA / EN でUIが切り替わります。技名はどちらの言語でも入力できます。'
+    ],
+    legend:['加速','攻撃強化','再生','マナ回復','盾','凍結','鈍化','弱体','脆弱','毒','気絶']
+  },
+  en:{
+    docTitle:'Chant Is the Spec (prototype) / 詠唱は仕様書',
+    title:'Chant Is the Spec',
+    lead:'Not a game about picking a sword. A game about <strong>writing a spell\'s spec with words</strong>. Say a spell name and the AI reads its meaning and decides the effect and numbers. Use the <strong>prep time</strong> to test spells on a dummy, set up four spell slots, and take on the floors. A boss waits every five floors.',
+    badge:'Prototype v2',
+    manaLabel:'Mana', cdLabel:'Free-chant cooldown', enemiesLabel:'Enemies', killsLabel:'Kills',
+    ovTitle:'Chant your spec.',
+    ovText:'First comes prep time. Fire spells at a standing dummy and see what your mana can do. Set your favorite spells in four slots (each has its own cooldown). When you are ready, start the floor. Every five floors there is a boss, and beating it brings another prep time.',
+    start:'▶ Start game', retry:'↻ Try again', pause:'Pause', resume:'Resume', restart:'Restart',
+    touchNote:'<kbd>W A S D</kbd> / <kbd>Arrows</kbd> move · <kbd>Shift</kbd> / <kbd>Space</kbd> dash · <kbd>1</kbd>–<kbd>4</kbd> spell slots · <kbd>Enter</kbd> free chant · <kbd>F</kbd> starts the floor in prep',
+    idle:'Idle — Enter to chant, 1–4 to fire a slot',
+    readyLog:'Ready. Press "Start game" to begin prep time. Test as many spells as you like on the dummy.',
+    paused:'Paused', resumed:'Resumed', you:'You',
+
+    castHeadingPrep:function(n){return 'Register in slot '+n}, castHeadingFloor:'Free chant',
+    labelPrep:function(n){return 'Spell name for slot '+n+' (it is test-fired as soon as it is registered)'},
+    labelFloor:'Type a spell name (Enter to cast; time slows while the AI decides)',
+    btnRegister:'✦ Register & test', btnCastFree:'✦ Free chant (Enter)',
+    hintPrep:'During prep, the name you type is registered in the <strong>selected slot</strong>. The AI judges it right away, so on the floor it fires with no wait. Switch slots with <kbd>Tab</kbd> or by clicking.',
+    hintFloor:'<kbd>1</kbd>–<kbd>4</kbd> fire registered spells instantly (each slot has its own cooldown). A free chant with <kbd>Enter</kbd> can be anything, but you wait for the AI and there is a global cooldown (about 1.2 s).',
+    placeholder:'e.g. Rockslide, Homing Ice Arrow, Lava Floor, Annihilation',
+    clear:'Clear',
+    noSpell:'No spell yet. Say a name and the effects, numbers and price the AI decided will appear here.',
+    jsonPlaceholder:'// After a cast, the JSON spec — reduced to\n// allow-listed effects only — appears here',
+    specHeading:'Interpreted spec', codexHeading:'Bestiary (resistances)', logHeading:'Battle log', howtoHeading:'How to play', examplesHeading:'Try these names',
+
+    settings:'⚙ Settings (language / Ollama)', settingsLang:'Language / 表示言語',
+    ollamaHint:'A local <code>ollama</code> (default <code>qwen3.5:4b</code>) reads the meaning of the spell name and decides effects and numbers. Effects are limited to an allow-list. If it cannot be reached or takes over 25 s, the game falls back to the built-in dictionary. Each spell name is saved, so the second cast is instant. If you open the HTML as a file, set the Ollama environment variable <code>OLLAMA_ORIGINS</code> to <code>*</code>.',
+    useOllama:'Ask Ollama to interpret (fall back to the dictionary on failure)',
+    ollamaReason:'Also output the AI\'s reasoning (a bit slower)',
+    ollamaLocal:'Status: dictionary mode', ollamaAsking:'Status: asking Ollama…',
+    footer:'Prototype. Spell names are sent only to the endpoint you set, and only when Ollama is enabled. Everything else runs in your browser.',
+
+    ready:'Ready', casting:'Casting…', cdLeft:function(s){return s+' s left'}, noStatus:'No buffs or debuffs',
+    chantOn:'Chant mode: type a spell name, Enter to cast / Esc to cancel (time slows down)',
+    chantCancel:'Chant cancelled',
+    chantBanner:'CHANTING (time slow)  Enter = cast / Esc = cancel',
+    enterHint:'[Enter] free chant / [1-4] slots', enterHintPrep:'[Enter] type / [Tab] switch slot / [1-4] test-fire / [F] start floor',
+    thinkBanner:'The AI is interpreting… (time slow)', chantingFree:'Chanting… deciding the effect from the name',
+    prepBanner:'Prep time: test spells on the dummy and set up your four slots',
+    prepTop:function(n){return 'PREP — next: floor '+n},
+    enterName:'Please enter a spell name', onCooldown:'On cooldown (wait a moment)',
+
+    slotEmpty:'(empty)', slotBusy:'judging…',
+    floorBtn:function(n,boss){return boss?('☠ Face the floor '+n+' boss (F)'):('▶ Start floor '+n+' (F)')},
+    dummyBtn:function(name){return '🎯 Switch dummy: '+name},
+    prepInfo:function(name,total,dps,max){return '['+name+'] total damage '+total+' / recent per second '+dps+' / best hit '+max},
+    slotEmptyToast:function(n){return 'Slot '+n+' is empty. Register a spell during prep time'},
+    slotBusyToast:'The AI is still judging this slot',
+    slotCdToast:function(s){return 'Slot on cooldown ('+s+' s left)'},
+    prepOnly:'Slots can only be registered during prep time. On a floor, use free chant (Enter)',
+
+    noMana:function(cost,cur){return 'Not enough mana (need '+cost+' / have '+cur+')'},
+    fired:function(name,names,src){return 'Cast: '+name+' ('+names+' / '+src+')'},
+    srcOllama:'Ollama', srcLocal:'dictionary', savedTag:' · saved', deathMark:'DEATH!',
+    logPrep:function(n){return 'Prep time. Test spells on the dummy and get ready for floor '+n},
+    logBossPrep:function(f){return 'Floor '+f+' cleared! Prep time (HP and mana fully restored)'},
+    logFloor:function(n,c,boss){return 'Floor '+n+' — '+c+' enemies'+(boss?' (BOSS!)':'')},
+    bossToast:function(n,name){return '☠ Floor '+n+' boss: '+name},
+    logClear:function(f){return 'Floor '+f+' cleared! Max mana increased'},
+    logFizzle:function(name,cost,cur){return 'Fizzled: '+name+' (needs '+cost+' mana, have '+cur+')'},
+    logCast:function(name,names,cost,slotNo){return (slotNo?('Slot '+slotNo+': '):'Free chant: ')+name+' → '+names+' (MP '+cost+')'},
+    logRegister:function(slotNo,text,names,cost){return 'Slot '+slotNo+' set: '+text+' → '+names+' (MP '+cost+')'},
+    gameStart:'Game start. Prep time comes first.',
+    gameOver:'Game over',
+    gameOverText:function(f,s,k){return 'Reached floor '+f+', score '+s+' ('+k+' kills). Check the bestiary for resistances and try a different set of slots.'},
+
+    patternLabel:function(p){return {random:'random',orbit:'orbit',homing:'homing'}[p]||p},
+    zoneLabel:function(z){return {floor:'placed: floor',beacon:'placed: beacon'}[z]||z},
+    targetNearest:'nearest enemy', targetAll:'all enemies', direction:'direction',
+    tooBig:function(cost,max){return '⚠ Cost '+cost+' is above your current max mana ('+max+'). You cannot cast it until you clear more floors and raise max mana.'},
+    priceTitle:'⚠ Price: ', priceLucky:' (lucky — a lighter price)',
+    codexNone:'no resistances', codexNote:'▲ = weak (more damage) / ▼ = resist (less damage). ★ marks bosses.',
+
+    howto:[
+      '<strong>Flow:</strong> prep time → start the floor → clear all enemies → next floor. <strong>A boss appears every 5 floors</strong>; beating it fully restores HP and mana and starts a prep time. After normal floors you heal a little and your <strong>max mana grows every floor</strong> (mana carries over).',
+      '<strong>Prep time:</strong> a dummy stands still. Type a spell name and it is registered in the selected slot and test-fired right away. Mana refills quickly, but only during prep. Switch dummies to test against different resistances; total damage is shown. Start the floor with <kbd>F</kbd> or the button.',
+      '<strong>Four spell slots:</strong> registered spells fire instantly with <kbd>1</kbd>–<kbd>4</kbd> (no AI wait). Each slot has its own cooldown, longer for stronger spells. You can re-register during prep. Slots are saved for your next visit.',
+      '<strong>Free chant:</strong> on a floor, press <kbd>Enter</kbd> to chant any name. You wait for the AI (time slows) and there is a global cooldown of about 1.2 s. <kbd>Esc</kbd> cancels.',
+      '<strong>Effects:</strong> slide / freeze / explode / gravity / swap / lightning / earth / plain impact. <strong>Projectiles</strong> (random, orbit, homing; damage, pierce, duration, bounce, size, count). <strong>Placed spells</strong> (burning floor, or a beacon that calls down lightning or beams after a delay). Buffs: haste / empower / regen / heal / shield / mana regen. Debuffs: slow / weaken / vulnerable / poison.',
+      '<strong>Elements and resistances:</strong> fire, ice, thunder, poison, earth, wind, plain. Enemies have resistances and weaknesses (see the bestiary). Weak elements deal big damage; resisted elements are reduced. Several words combine effects (e.g. "Rock Avalanche" = earth + freeze).',
+      '<strong>Poison, healing, instant death:</strong> poison hits for little, and the AI picks its tick interval. Healing costs a lot of mana. <strong>Instant-kill spells</strong> always carry a <strong>price</strong>: 2–3 debuffs, HP or mana loss, longer cooldowns on all slots. Bosses only lose up to 25% of their max HP.',
+      '<strong>Mana:</strong> it regenerates slowly, 0.5 per second (1 per 2 s). A spell whose cost is above your current max mana cannot be cast. A mana-regen buff speeds it up.',
+      '<strong>Controls:</strong> move with <kbd>WASD</kbd> or the <kbd>arrow keys</kbd>, dash with <kbd>Shift</kbd>/<kbd>Space</kbd>. The map is large; a minimap sits in the corner.',
+      '<strong>JA / EN:</strong> switch the UI at the top right. Spell names can be typed in either language.'
+    ],
+    legend:['SPD↑','ATK↑','REG','MP↑','SHD','FRZ','SLOW','WEAK','VULN','PSN','STUN']
+  }
+};
+
+/* ===================== PART 2: local interpreter (name -> numeric spec) ===================== */
+function normJa(s){
+  return String(s).replace(/[ァ-ヶ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0x60)}).replace(/[ー－]/g,'');
+}
+var NAME_KEYS=[
+  {effect:'shield', words:['結界','聖域','バリア','シールド','守護','加護','鉄壁','城壁','盾','壁','守','聖','sanctuary','aegis','barrier','shield','guardian','ward','bastion','holy']},
+  {effect:'freeze', words:['氷結','凍結','絶対零度','氷','凍','霜','雪','吹雪','冷','冬','極寒','frost','freeze','frozen','ice','glacier','blizzard','winter','zero']},
+  {effect:'poison', words:['毒','猛毒','瘴気','ヴェノム','ベノム','腐','venom','poison','toxic','miasma','plague','rot']},
+  {effect:'gravity',words:['重力','引力','万有','渦','吸','圧','ブラックホール','gravity','vortex','void','singularity','reversal']},
+  {effect:'swap',   words:['転移','瞬間移動','瞬間','星影','交換','入替','ワープ','転','影','swap','teleport','shadowstep','blink','starshadow']},
+  {effect:'heal',   words:['治癒','回復','聖水','恵み','heal','healing','cure','mend','spring','blessing of life']},
+  {effect:'regen',  words:['再生','生命','泉','緑','不死','regen','regeneration','renewal','vitality','phoenix','lifebloom']},
+  {effect:'haste',  words:['加速','疾風','神速','快速','疾','速','haste','gale force','swift','velocity','turbo','zephyr']},
+  {effect:'empower',words:['剛力','解放','強化','祝福','覇','王','empower','might','valor','berserk','strength','fury','unleashed','unleash']},
+  {effect:'slow',   words:['鈍化','遅延','時止','重圧','鈍','slow','slowing','sluggish','chrono','tar','molasses']},
+  {effect:'weaken', words:['衰弱','呪い','弱体','虚弱','奪','enfeeble','weaken','hex','curse','sap','wither']},
+  {effect:'vulnerable',words:['破甲','脆弱','破砕','穿','sunder','vulnerable','shatter','armor break','pierce','expose']},
+  {effect:'explode',words:['爆炎','爆裂','紅蓮','爆','炎','火','焔','烈火','轟爆','煉獄','inferno','explosion','blast','pyre','nova']},
+  {effect:'slide',  words:['旋風','竜巻','嵐','滑走','風','滑','吹','濤','波','gale','storm','tempest','cyclone','wave','tide']},
+  {effect:'damage', words:['雷霆','雷','電','霆','万鈞','轟','斬','剣','刃','滅','天罰','裁き','龍','thunder','lightning','thunderfall','bolt','stormbringer','dragon','judgement','judgment','wrath']}
+];
+var NAME_EXTRA={
+  earth:['岩','石','岩石','岩盤','土','砂','大地','地震','震','崩','崩壊','山','地','落石','隕石','雪崩','いわ','なだれ','がれき','瓦礫','じしん','だいち','らくせき','いんせき','がんせき','ろっく','すとーん',
+         'rock','rockslide','rockfall','landslide','avalanche','boulder','stone','earth','earthquake','quake','meteor','tremor','crush','mountain','mud'],
+  shield:['けっかい','せいいき','ばりあ','しーるど','まもり','まもる','ごえい','かご','てっぺき','じょうへき','いーじす','防壁','guard','fortress'],
+  freeze:['ひょうけつ','とうけつ','こおり','こおる','こごえ','ふぶき','ふりーず','ふろすと','れいき','ぜったいれいど','ゆき','しも','あいす','ひょうが','氷河','冷気','凍土','氷雪','雪原','glacial','chill','arctic','cryo','snowstorm','snow'],
+  poison:['どく','もうどく','どくぎり','しょうき','べのむ','ばいおはざーど','どくばり','毒霧','acid','biohazard'],
+  gravity:['じゅうりょく','いんりょく','うず','ぶらっくほーる','ぐらびてぃ','ぐらびてい','blackhole','magnet'],
+  swap:['てんい','しゅんかんいどう','わーぷ','いれかえ','てれぽーと','すわっぷ','ほしかげ'],
+  heal:['ちゆ','かいふく','ひーる','めぐみ','せいすい','いやし','癒し','恵'],
+  regen:['さいせい','せいめい','いずみ','ふじみ','りじぇね','みどり','lifespring'],
+  haste:['かそく','はやて','しっぷう','しんそく','じんそく','はやく','すぴーど','へいすと','迅','迅速'],
+  empower:['ごうりき','かいほう','きょうか','しゅくふく','ぱわー','ばーさーく','ちから','かくせい','覚醒','暴走'],
+  slow:['どんか','ちえん','おそく','じゅうあつ','のろま','鈍重'],
+  weaken:['すいじゃく','のろい','じゃくたい','きょじゃく','うばう','じゅばく','呪縛'],
+  vulnerable:['はこう','ぜいじゃく','はさい','きれつ','亀裂','装甲破壊'],
+  explode:['ばくえん','ばくれつ','ぐれん','ばくはつ','ほのお','ひのたま','ふぁいあ','ふぁいあぼーる','えんじょう','れんごく','かえん','ごうか','ほむら','いんふぇるの','業火','火炎','火球','爆破','fireball','fire','flame','blaze','ignite','magma','volcano','eruption'],
+  slide:['せんぷう','たつまき','あらし','かぜ','とっぷう','突風','烈風'],
+  damage:['らいてい','かみなり','いなずま','でんげき','さんだー','らいとにんぐ','ぼると','らいめい','雷鳴','雷光','稲光','ほうでん','放電','しょっく','ごうらい','electric','electro','volt','spark']
+};
+Object.keys(NAME_EXTRA).forEach(function(k){
+  var g=NAME_KEYS.filter(function(x){return x.effect===k})[0];
+  if(g) g.words=g.words.concat(NAME_EXTRA[k]); else NAME_KEYS.push({effect:k,words:NAME_EXTRA[k].slice()});
+});
+function dropWords(effect,list){
+  NAME_KEYS.forEach(function(g){ if(g.effect===effect) g.words=g.words.filter(function(w){ return list.indexOf(w)<0; }); });
+}
+/* these motifs now belong to the new effects */
+dropWords('earth',['meteor','隕石','いんせき']);
+dropWords('damage',['滅','刃']);
+
+var BEACON_WORDS=['ビーコン','塔','灯台','柱','落雷','天雷','雷雨','隕石','メテオ','流星','星屑','ビーム','レーザー','光線','砲','爆撃','空爆','雨','beacon','tower','pillar','meteor','shower','rain','beam','laser','cannon','bombard','orbital','smite','lighthouse'];
+var FLOOR_WORDS=['床','地面','焦土','溶岩','マグマ','沼','領域','フィールド','罠','トラップ','地雷','設置','湿地','結界陣','floor','field','lava','swamp','trap','mine','carpet','pool','scorch','zone','domain','magma pool'];
+var ORBIT_WORDS=['周回','周囲','纏','環','輪','衛星','旋回','回る','回転','オービット','orbit','satellite','surround','revolve','spin','halo'];
+var HOMING_WORDS=['誘導','追尾','追跡','追う','ホーミング','homing','seeking','chase','guided','tracking','hunter'];
+var NEW_WORDS={
+  projectile:['弾','玉','球','矢','弓','槍','礫','弾幕','連弾','連射','手裏剣','針','ボール','ショット','バレット','アロー','スピア','オーブ','ミサイル','たま','だんまく','れんだん',
+              'bullet','shot','arrow','spear','orb','ball','missile','shuriken','barrage','volley','dart','needle'],
+  zone:BEACON_WORDS.concat(FLOOR_WORDS),
+  execute:['即死','死','殺','滅','滅殺','消滅','抹消','葬','断罪','処刑','終焉','虚無','デス','キル','デリート','ほろび',
+           'death','kill','annihilat','erase','execut','reaper','doom','oblivion','obliterate','delete'],
+  focus:['魔力','マナ','瞑想','集中','精神','明鏡止水','叡智','賢者','メディテーション','ブースト',
+         'mana','meditat','focus','clarity','wisdom','arcane','sage','concentrat']
+};
+Object.keys(NEW_WORDS).forEach(function(k){
+  var g=NAME_KEYS.filter(function(x){return x.effect===k})[0];
+  if(g) g.words=g.words.concat(NEW_WORDS[k]); else NAME_KEYS.push({effect:k,words:NEW_WORDS[k].slice()});
+});
+function normWords(list){ return list.map(function(w){ return /^[a-z ]+$/.test(w)?w:normJa(w); }); }
+NAME_KEYS.forEach(function(g){ g.words=normWords(g.words); });
+BEACON_WORDS=normWords(BEACON_WORDS); ORBIT_WORDS=normWords(ORBIT_WORDS); HOMING_WORDS=normWords(HOMING_WORDS);
+
+/* an effect that "carries" an element is absorbed into a projectile / placed zone: fireball = fire projectile */
+var CARRY={explode:'fire',freeze:'ice',damage:'thunder',poison:'poison',earth:'earth',slide:'wind',impact:'plain'};
+var CONFLICTS=[['regen','heal'],['freeze','slow'],['earth','impact'],['projectile','zone']];
+function hasAny(nt,lower,words){
+  for(var i=0;i<words.length;i++){ var w=words[i], en=/^[a-z ]+$/.test(w); if(en?lower.indexOf(w.replace(/\s+/g,''))>=0:nt.indexOf(w)>=0) return true; }
+  return false;
+}
+function pickSubs(ranked,scores,main,minScore,ratio,max){
+  var out=[], top=scores[main]||0;
+  ranked.forEach(function(id){
+    if(id===main||out.length>=max-1) return;
+    var s=scores[id];
+    if(s<minScore||s<top*ratio) return;
+    var chosen=[main].concat(out);
+    var clash=chosen.some(function(o){ return CONFLICTS.some(function(c){ return c.indexOf(o)>=0&&c.indexOf(id)>=0; }); });
+    if(clash) return;
+    out.push(id);
+  });
+  return out;
+}
+function detectDirection(text){
+  if(/左|left/i.test(text)) return 'left';
+  if(/右|right/i.test(text)) return 'right';
+  if(/上|up(ward)?\b/i.test(text)) return 'up';
+  if(/下|down/i.test(text)) return 'down';
+  return null;
+}
+function projHints(text){
+  var m={};
+  if(/連|乱|弾幕|無数|barrage|volley|multi|swarm|spray|rapid/i.test(text)) m.count=9;
+  if(/貫|槍|やり|spear|pierc|penetrat|lance/i.test(text)) m.pierce=4;
+  if(/跳|反射|はね|bounce|ricochet|rebound/i.test(text)) m.bounce=3;
+  if(/巨|大|でか|giant|huge|big|great/i.test(text)){ m.size=16; m.count=3; }
+  if(/微|小|ちいさ|tiny|small|mini/i.test(text)){ m.size=5; m.count=Math.max(m.count||0,8); }
+  if(/長|永|lasting|long/i.test(text)) m.duration=7;
+  return m;
+}
+
+function scoreName(raw){
+  var original=(raw||'').trim();
+  var text=original.replace(/[\s　・!！。]+/g,'');
+  var lower=text.toLowerCase(), nt=normJa(text);
+  var scores={}, hits={};
+  var GEN={};
+  ['加護','祝福','聖','泉','風','転','影','霧','山','地','かご','かぜ','いし','つち','たて','しも','雨','blessing','holy','spring','gale','mist','rain'].forEach(function(k){ GEN[normJa(k)]=1; });
+  NAME_KEYS.forEach(function(group){
+    var hayN=group.effect==='execute'?nt.replace(/不死/g,''):nt;
+    group.words.forEach(function(w){
+      var isEn=/^[a-z ]+$/.test(w), wNorm=isEn?w.replace(/\s+/g,''):w;
+      var found=isEn?(lower.indexOf(wNorm)>=0):(hayN.indexOf(w)>=0);
+      if(found){
+        var weight=GEN[w]!==undefined?GEN[w]:Math.max(2,wNorm.length);
+        scores[group.effect]=(scores[group.effect]||0)+weight;
+        (hits[group.effect]=hits[group.effect]||[]).push(w);
+      }
+    });
+  });
+  if(/再生/.test(text)||/regeneration|regen/i.test(original)){ scores.regen=(scores.regen||0)+4; hits.regen=hits.regen||['再生']; }
+  if(/治癒/.test(text)||/healing/i.test(original)){ scores.heal=(scores.heal||0)+3; hits.heal=hits.heal||['治癒']; }
+  var ranked=Object.keys(scores).sort(function(a,b){return scores[b]-scores[a]});
+  return {original:original,text:text,lower:lower,nt:nt,scores:scores,hits:hits,ranked:ranked};
+}
+
+/* ---------------- a finished spell: numbers + cost + cooldown + price ---------------- */
+function buildSpell(name,specs,source,reason,opts){
+  opts=opts||{};
+  var total=0;
+  specs.forEach(function(s,i){ total+=costOf(s)*(i?CFG.extraCostMul:1); });
+  var cost=Math.max(6,Math.round(total));
+  var price=null;
+  if(specs.some(function(s){return s.effect==='execute'})) price=makePrice(name,opts.priceIds||[]);
+  return {name:name,effects:specs,cost:cost,cd:r1(CFG.cdBase+cost*CFG.cdPerMana),price:price,
+          source:source,reason:reason||'',cached:!!opts.cached,timing:opts.timing||null,power:specs[0].power,
+          elements:opts.elements||null};
+}
+function spellNames(sp){ return sp.effects.map(function(s){ return effName(s.effect); }).join(' ＋ '); }
+
+function orbitHit(S){ return hasAny(S.nt,S.lower,ORBIT_WORDS)||/\b(ring|rings|circle|halo)\b/i.test(S.original); }
+function localJudge(raw){
+  var S=scoreName(raw), ranked=S.ranked, scores=S.scores, hits=S.hits, original=S.original;
+  /* "form" words (projectile / placed zone) decide the shape of the spell; element words then become its element */
+  var pj=scores.projectile||0, zn=scores.zone||0, orb=orbitHit(S), hom=hasAny(S.nt,S.lower,HOMING_WORDS), form=null;
+  if(zn>=2&&zn>=pj) form='zone'; else if(pj>=2||orb||hom) form='projectile';
+  if(form){
+    scores[form]=Math.max(scores[form]||0,3);
+    if(!hits[form]) hits[form]=[orb?'orbit':'homing'];
+    ranked=[form].concat(ranked.filter(function(x){return x!==form}));
+  }
+  var fallback=!ranked.length;
+  var grand=(S.text.match(/万|極|超|絶|神|龍|天|滅|終|零|王|覇/g)||[]).length+(/\b(ultra|mega|grand|supreme|ultimate|god|king)\b/i.test(original)?1:0);
+  var power=grand>=2?3:(grand===1||S.text.length>=5?2:1);
+  if(fallback) power=1;
+  var picks=fallback?['impact']:[ranked[0]].concat(pickSubs(ranked,scores,ranked[0],2,0.3,3));
+  /* a projectile / placed zone absorbs the element of the effects that carry one */
+  var carrierEl=null, absorbed=[];
+  if(picks.indexOf('projectile')>=0||picks.indexOf('zone')>=0){
+    for(var i=0;i<ranked.length;i++){ if(CARRY[ranked[i]]){ carrierEl=CARRY[ranked[i]]; break; } }
+    if(/溶岩|マグマ|ようがん|まぐま|lava|magma/i.test(original)) carrierEl='fire';
+    picks=picks.filter(function(id){ if(CARRY[id]){ absorbed.push(id); return false; } return true; });
+  }
+  picks=picks.slice(0,2);
+  var dir=detectDirection(original);
+  var nearest=/最も近い|一番近い|単体|nearest|closest|single/i.test(original);
+  var specs=picks.map(function(id,idx){
+    var opt={target:(nearest&&(id==='damage'||id==='poison'||id==='slow'||id==='weaken'||id==='vulnerable'))?'nearest':'all',direction:dir};
+    if(id==='execute') opt.target=/全員|すべて|全て|全体|\ball\b|every/i.test(original)?'all':'nearest';
+    if(id==='projectile'){
+      opt.element=carrierEl||'plain';
+      opt.pattern=hasAny(S.nt,S.lower,ORBIT_WORDS)?'orbit':(hasAny(S.nt,S.lower,HOMING_WORDS)?'homing':'random');
+    }
+    if(id==='zone'){
+      var beacon=hasAny(S.nt,S.lower,BEACON_WORDS);
+      opt.zone=beacon?'beacon':'floor';
+      opt.element=carrierEl||(beacon?(/雷|らい|thunder|lightning|bolt/i.test(original)||hasAny(S.nt,S.lower,['らいう'])?'thunder':'fire'):'fire');
+    }
+    var s=defSpec(id,idx?Math.max(1,power-1):power,opt);
+    if(id==='projectile') mergeSpec(s,projHints(original));
+    if(id==='zone'&&s.zone==='beacon'&&/連|雨|無数|shower|rain|barrage/i.test(original)) mergeSpec(s,{count:7});
+    return s;
+  });
+  var reason;
+  if(fallback) reason=lang==='ja'?'名前から手がかりが見つからず、無属性の弱い打撃と予測した':'No clues found in the name: predicted a weak plain impact';
+  else {
+    var parts=[];
+    picks.concat(absorbed).forEach(function(id){
+      var h=(hits[id]||[]).slice(0,3);
+      parts.push(lang==='ja'?'「'+h.join('」「')+'」→ '+effName(id):'"'+h.join('", "')+'" → '+effName(id));
+    });
+    reason=parts.join(' ＋ ');
+  }
+  return buildSpell(original,specs,'local',reason,{});
+}
+
+/* ===================== PART 3: Ollama (numeric spec schema) ===================== */
+var DIRS=['left','right','up','down'];
+var OLLAMA_TIMEOUT_MS=25000;
+
+/* ---------- saved AI judgments: the same spell is never sent to the model twice ----------
+   Keyed by prompt version + model + cast mode + normalised spell text. Only successful
+   Ollama answers are stored (the raw effects/reason), and they are re-validated on every use. */
+var CACHE_KEY='chantSpecCache_v2', CACHE_MAX=300, PROMPT_VERSION='p3';
+var spellCache={order:[],data:{}};
+try{
+  var rawC=localStorage.getItem(CACHE_KEY);
+  if(rawC){ var oc=JSON.parse(rawC); if(oc&&Array.isArray(oc.order)&&oc.data&&typeof oc.data==='object') spellCache=oc; }
+}catch(e){}
+function cacheKey(text,mode,model){
+  return PROMPT_VERSION+'|'+model+'|'+mode+'|'+normJa(text).toLowerCase().replace(/[\s　・!！。、,.]+/g,'');
+}
+function cachePersist(){ try{ localStorage.setItem(CACHE_KEY,JSON.stringify(spellCache)); }catch(e){} }
+function cacheGet(k){ return Object.prototype.hasOwnProperty.call(spellCache.data,k)?spellCache.data[k]:null; }
+function cacheSet(k,v){
+  if(!cacheGet(k)) spellCache.order.push(k);
+  spellCache.data[k]=v;
+  while(spellCache.order.length>CACHE_MAX){ var old=spellCache.order.shift(); delete spellCache.data[old]; }
+  cachePersist();
+}
+function timingText(tm){
+  if(!tm) return '';
+  var s=(tm.ms/1000).toFixed(1), ja=lang==='ja';
+  var parts=[];
+  if(tm.inTok!=null) parts.push((ja?'入力 ':'in ')+tm.inTok+'tok');
+  if(tm.outTok!=null) parts.push((ja?'出力 ':'out ')+tm.outTok+'tok');
+  if(tm.loadMs>500) parts.push((ja?'モデル読込 ':'model load ')+(tm.loadMs/1000).toFixed(1)+(ja?'秒':'s'));
+  return ' — '+s+(ja?'秒':'s')+(parts.length?(ja?'（':' (')+parts.join(ja?'・':', ')+(ja?'）':')'):'');
+}
+function refreshCacheCount(){
+  var ja=lang==='ja', n=spellCache.order.length;
+  var b=$('cacheClearBtn'), c=$('cacheCount');
+  if(b) b.textContent=ja?'AI判断の記録を消す':'Clear saved AI judgments';
+  if(c) c.textContent=ja?'保存済み：'+n+'件（同じ呪文は再問い合わせしません）':'Saved: '+n+' (the same spell is not asked twice)';
+}
+$('cacheClearBtn').addEventListener('click',function(){
+  spellCache={order:[],data:{}}; cachePersist(); refreshCacheCount();
+  showToast(lang==='ja'?'AI判断の記録を消しました':'Saved AI judgments cleared');
+});
+
+/* ---------- AI state badge (top right) ---------- */
+var aiState='local';
+var AI_LABELS={
+  ja:{local:'AI：オフ（辞書解釈）',checking:'AI：確認中…',loading:'AI：モデル準備中…',ready:'AI：準備完了',down:'AI：未接続（辞書解釈）'},
+  en:{local:'AI: off (dictionary)',checking:'AI: checking…',loading:'AI: loading model…',ready:'AI: ready',down:'AI: offline (dictionary)'}
+};
+function renderBadge(){
+  var el=$('badgeText'); if(!el) return;
+  el.textContent=t().badge+' ・ '+AI_LABELS[lang][aiState];
+  var dot=document.querySelector('.badge .dot');
+  var col=aiState==='ready'?'var(--good)':((aiState==='loading'||aiState==='checking')?'var(--warn)':'var(--muted)');
+  if(dot){ dot.style.background=col; dot.style.boxShadow='0 0 0 4px color-mix(in srgb, '+col+' 20%, transparent)'; }
+}
+function setAi(s){ aiState=s; renderBadge(); }
+
+/* ---------- prewarm: load the model and prime the shared system prompt in the background ----------
+   Sends the real system prompt with a 1-token answer, so the model is resident and the long
+   prompt prefix is already processed when the first real spell arrives. */
+function prewarmOllama(seq,force){
+  if(!$('useOllama').checked) return Promise.resolve(false);
+  var url=($('ollamaUrl').value||'http://localhost:11434').replace(/\/+$/,'');
+  var model=$('ollamaModel').value||'qwen3.5:4b';
+  var key=url+'|'+model, ja=lang==='ja';
+  function ready(){
+    if(seq!==null&&seq===refreshOllamaStatus.n){
+      setAi('ready');
+      $('ollamaStatus').textContent=ja?'状態：Ollama接続OK（'+model+' を確認）— 準備完了。AIが呪文を解釈します':'Status: Ollama connected ('+model+' found) — ready. The AI interprets your spells';
+    }
+  }
+  if(!force&&prewarmOllama.key===key&&Date.now()-prewarmOllama.t<300000){ ready(); return Promise.resolve(true); }
+  var ctrl=new AbortController(); var timer=setTimeout(function(){ctrl.abort()},90000);
+  return fetch(url+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,
+    body:JSON.stringify({model:model,stream:false,think:false,keep_alive:'30m',
+      options:{num_predict:1,temperature:0},
+      messages:[{role:'system',content:ollamaSystemPrompt()},{role:'user',content:'Spell name: warm-up'}]})})
+    .then(function(r){ if(!r.ok) throw new Error('bad'); return r.json(); })
+    .then(function(){ clearTimeout(timer); prewarmOllama.key=key; prewarmOllama.t=Date.now(); ready(); return true; })
+    .catch(function(){
+      clearTimeout(timer);
+      if(seq!==null&&seq===refreshOllamaStatus.n){
+        setAi('down');
+        $('ollamaStatus').textContent=ja?'状態：モデルの読み込みに失敗、または時間切れでした（呪文を唱えると再試行します）':'Status: loading the model failed or timed out (it will retry when you cast)';
+      }
+      return false;
+    });
+}
+prewarmOllama.key=''; prewarmOllama.t=0;
+
+function sanitizeOllama(obj,name){
+  if(!obj) return null;
+  var arr=Array.isArray(obj.effects)?obj.effects:(obj.effect?[obj]:[]);
+  var specs=[], seen={}, priceIds=[];
+  arr.forEach(function(it){
+    if(!it||specs.length>=2) return;
+    var id=String(it.effect||'').toLowerCase();
+    if(WHITELIST.indexOf(id)<0||seen[id]) return;
+    seen[id]=1;
+    var power=clamp(parseInt(it.power,10)||2,1,3);
+    var s=defSpec(id,power,{element:it.element,target:it.target,direction:it.direction,pattern:it.pattern,zone:it.zone});
+    mergeSpec(s,it);
+    if(id==='execute'&&Array.isArray(it.price)) priceIds=priceIds.concat(it.price);
+    specs.push(s);
+  });
+  if(!specs.length) return null;
+  var reason=(typeof obj.reason==='string'&&obj.reason.trim())?obj.reason.trim().slice(0,90):'';
+  if(!reason) reason=lang==='ja'?'AIが「'+name+'」の意味から判断 → '+specs.map(function(s){return effName(s.effect)}).join(' ＋ '):'AI judged from the meaning of "'+name+'" → '+specs.map(function(s){return effName(s.effect)}).join(' + ');
+  return buildSpell(name,specs,'ollama',reason,{priceIds:priceIds});
+}
+
+/* Keep this text IDENTICAL for warm-up and real requests so the server can reuse the processed prefix. */
+function ollamaSystemPrompt(){
+  return [
+    'You design spells for a fantasy roguelike. The player gives only a spell NAME (Japanese or English, any script). Choose 1-2 effects from its meaning and imagery and give numbers. Reply with JSON only. Include only the fields that matter for each effect; numbers are clamped.',
+    'Effects and fields:',
+    'slide: damage 5-30, direction (wind pushes enemies)',
+    'freeze: duration 2-8 (ice)',
+    'explode: damage 20-90, radius 120-300 (fire burst around the caster)',
+    'gravity: duration 2-8 (pulls enemies in)',
+    'swap: no fields (swaps places with the nearest enemy)',
+    'damage: lightning bolt. target all|nearest, damage 10-60',
+    'earth: rock/earth. damage 8-50, duration 0.5-3 (stun)',
+    'impact: damage 6-30 (ONLY if the name gives no clue at all)',
+    'projectile: element, pattern random|orbit|homing, damage 5-40, count 1-12, pierce 1-6, bounce 0-4, size 5-20, duration 2-8',
+    'zone: element, zone floor|beacon. floor = burning ground: damage per tick 3-15, interval 0.3-1.5, radius 60-160, duration 3-12. beacon = strikes random spots later: damage 20-60, delay 1-3, count 2-8',
+    'poison: damage per tick 1-6 (keep it LOW), interval 0.4-2, duration 4-14',
+    'heal: amount 15-60 (costly). regen: amount 20-70, duration 5-12',
+    'shield: duration 3-8. haste: duration 5-14. empower: duration 5-14',
+    'focus: rate 1-3 (mana per second), duration 5-14',
+    'slow, weaken, vulnerable: duration 5-14',
+    'execute: instant kill. target nearest|all, price: 2 or more of slow_self weak_self vuln_self frozen_self hp_loss mana_loss cd_up',
+    'elements: fire ice thunder poison earth wind plain. power: 1 weak, 2 normal, 3 grand. Grander names get bigger numbers.',
+    'いわなだれ -> {"effects":[{"effect":"earth","power":2,"damage":20,"duration":1.5}]}',
+    '追尾する氷の矢 -> {"effects":[{"effect":"projectile","power":2,"element":"ice","pattern":"homing","damage":16,"count":4}]}',
+    '溶岩の床 -> {"effects":[{"effect":"zone","power":2,"element":"fire","zone":"floor","damage":7,"interval":0.5,"duration":8,"radius":100}]}',
+    '滅殺の呪文 -> {"effects":[{"effect":"execute","power":3,"target":"nearest","price":["hp_loss","cd_up"]}]}'
+  ].join('\n');
+}
+function tryOllama(text){
+  var url=($('ollamaUrl').value||'http://localhost:11434').replace(/\/+$/,'');
+  var model=$('ollamaModel').value||'qwen3.5:4b';
+  var ck=cacheKey(text,'name',model);
+  var hit=cacheGet(ck);
+  if(hit){ var pc=sanitizeOllama(hit,text); if(pc){ pc.cached=true; return Promise.resolve(pc); } }
+  var ctrl=new AbortController(); var timer=setTimeout(function(){ctrl.abort()},OLLAMA_TIMEOUT_MS);
+  var withReason=!!($('ollamaReason')&&$('ollamaReason').checked);
+  var item={type:'object',properties:{
+    effect:{type:'string',enum:WHITELIST},
+    power:{type:'integer',enum:[1,2,3]},
+    element:{type:'string',enum:ELEM_IDS},
+    target:{type:'string',enum:['all','nearest']},
+    pattern:{type:'string',enum:PATTERNS},
+    zone:{type:'string',enum:ZONE_KINDS},
+    direction:{type:'string',enum:['left','right','up','down']},
+    damage:{type:'number'}, count:{type:'integer'}, pierce:{type:'integer'}, bounce:{type:'integer'}, size:{type:'number'},
+    duration:{type:'number'}, interval:{type:'number'}, delay:{type:'number'}, radius:{type:'number'},
+    amount:{type:'number'}, rate:{type:'number'},
+    price:{type:'array',items:{type:'string',enum:PRICE_IDS},maxItems:3}
+  },required:['effect','power']};
+  var props={effects:{type:'array',minItems:1,maxItems:2,items:item}};
+  if(withReason) props.reason={type:'string'};
+  var schema={type:'object',properties:props,required:withReason?['effects','reason']:['effects']};
+  var t0=(window.performance&&performance.now)?performance.now():Date.now();
+  var user='Spell name: '+text+(withReason?'\nAlso give "reason": one very short sentence (max 12 words) in the same language as the name.':'');
+  return fetch(url+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,
+    body:JSON.stringify({model:model,stream:false,think:false,format:schema,keep_alive:'30m',
+      options:{temperature:0.2,num_predict:withReason?260:200},
+      messages:[{role:'system',content:ollamaSystemPrompt()},{role:'user',content:user}]})})
+    .then(function(r){ if(!r.ok) throw new Error('bad'); return r.json(); })
+    .then(function(j){
+      clearTimeout(timer);
+      var c=j&&j.message&&j.message.content;
+      var obj=JSON.parse(c);
+      var res=sanitizeOllama(obj,text);
+      if(res){
+        cacheSet(ck,{effects:obj.effects,reason:obj.reason});
+        var now=(window.performance&&performance.now)?performance.now():Date.now();
+        res.timing={ms:now-t0,inTok:j.prompt_eval_count,outTok:j.eval_count,loadMs:(j.load_duration||0)/1e6};
+      }
+      return res;
+    })
+    .catch(function(){ clearTimeout(timer); return null; });
+}
+/* connection check: shown in the settings panel, refreshed on load / language / setting changes */
+function refreshOllamaStatus(){
+  var st=$('ollamaStatus'); if(!st) return;
+  var ja=lang==='ja';
+  if(!$('useOllama').checked){ setAi('local'); st.textContent=t().ollamaLocal; return; }
+  var url=($('ollamaUrl').value||'http://localhost:11434').replace(/\/+$/,'');
+  var model=$('ollamaModel').value||'qwen3.5:4b';
+  var seq=++refreshOllamaStatus.n;
+  var ctrl=new AbortController(); var timer=setTimeout(function(){ctrl.abort()},3000);
+  setAi('checking');
+  st.textContent=ja?'状態：Ollamaを確認中…':'Status: checking Ollama…';
+  fetch(url+'/api/tags',{signal:ctrl.signal})
+    .then(function(r){ if(!r.ok) throw new Error('bad'); return r.json(); })
+    .then(function(j){
+      clearTimeout(timer); if(seq!==refreshOllamaStatus.n) return;
+      var names=(j.models||[]).map(function(m){return m.name||m.model||''});
+      var has=names.indexOf(model)>=0||names.indexOf(model+':latest')>=0;
+      if(!has){
+        setAi('down');
+        st.textContent=ja?'状態：Ollamaには接続できましたが、モデル「'+model+'」が見つかりません（ローカル解釈で動作）':'Status: connected, but model "'+model+'" was not found (using local interpretation)';
+        return;
+      }
+      setAi('loading');
+      st.textContent=ja?'状態：Ollama接続OK（'+model+' を確認）— モデルを読み込み中…（初回は少し時間がかかります）':'Status: connected ('+model+' found) — loading the model… (the first time takes a while)';
+      prewarmOllama(seq,false);
+    })
+    .catch(function(){
+      clearTimeout(timer); if(seq!==refreshOllamaStatus.n) return;
+      setAi('down');
+      st.textContent=ja?'状態：Ollamaに届きません → ローカル解釈で動作（Ollamaの起動と OLLAMA_ORIGINS の設定を確認）':'Status: Ollama unreachable → using local interpretation (check that Ollama is running and OLLAMA_ORIGINS is set)';
+    });
+}
+refreshOllamaStatus.n=0;
+['useOllama','ollamaUrl','ollamaModel'].forEach(function(id){ $(id).addEventListener('change',refreshOllamaStatus); });
+
+/* ===================== PART 4: game logic ===================== */
+Object.keys(ENEMY_TYPES).forEach(function(k){ ENEMY_TYPES[k].key=k; });
+var DUMMY_LIST=Object.keys(ENEMY_TYPES).map(function(k){ return ENEMY_TYPES[k]; }).concat(BOSS_TYPES);
+
+var state={phase:'title',paused:false,over:false,floor:0,score:0,kills:0,time:0,freeCdUntil:0,clearTimer:0,dummyIdx:0};
+var player={x:WORLD_W/2,y:WORLD_H/2,r:16,hp:CFG.hpMax,maxHp:CFG.hpMax,mana:CFG.manaBase,maxMana:CFG.manaBase,
+  shieldUntil:0,frozenUntil:0,slowUntil:0,weakUntil:0,vulnUntil:0,hasteUntil:0,empowerUntil:0,
+  regenUntil:0,regenRate:0,regenAcc:0,focusUntil:0,focusRate:0,dashUntil:0,dashCd:0,vx:0,vy:0};
+var enemies=[], eShots=[], pShots=[], zones=[], strikes=[], rings=[], bolts=[], particles=[], floaters=[];
+var gravPoint=null, keys={}, dragTarget=null, cam={x:0,y:0}, nextId=1;
+var slots=[]; for(var si=0;si<CFG.slotCount;si++) slots.push({text:'',spell:null,busy:false,cdUntil:0,cdTotal:1,token:0});
+var selSlot=0, chanting=false, casting=false;
+var dummyLog=[], dummyTotal=0, dummyMax=0, lastSpell=null;
+
+function isActive(){ return state.phase==='prep'||state.phase==='floor'; }
+function log(msg){
+  var li=document.createElement('li'); li.textContent=msg;
+  logEl.insertBefore(li,logEl.firstChild);
+  while(logEl.children.length>16) logEl.removeChild(logEl.lastChild);
+}
+function showToast(msg){
+  toast.textContent=msg; toast.hidden=false;
+  clearTimeout(showToast._t); showToast._t=setTimeout(function(){toast.hidden=true},3400);
+}
+function floater(x,y,text,color,dur){ floaters.push({x:x,y:y,text:text,color:color||'#fff',start:state.time,dur:dur||1.1}); }
+function burst(x,y,color,n){ for(var i=0;i<(n||14);i++){ var a=Math.random()*Math.PI*2,s=60+Math.random()*180; particles.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,start:state.time,dur:0.55,color:color}); } }
+function addRing(x,y,r,color,dur){ rings.push({x:x,y:y,r:r,color:color,start:state.time,dur:dur||0.5}); }
+function addBolt(x,y,color){ bolts.push({x:x,y:y,color:color||'#facc15',start:state.time,dur:0.3}); }
+function bm(e){ return e.boss?CFG.durMulBoss:1; }
+function liveEnemies(){ return enemies.filter(function(e){return !e.dead}); }
+function nearestEnemy(){ var best=null,bd=1e12; enemies.forEach(function(e){ if(e.dead) return; var d=(e.x-player.x)*(e.x-player.x)+(e.y-player.y)*(e.y-player.y); if(d<bd){bd=d;best=e} }); return best; }
+function targetsOf(s){ if(s.target==='nearest'){ var n=nearestEnemy(); return n?[n]:[]; } return liveEnemies(); }
+
+/* ---------------- damage (real numbers, elemental resistance) ---------------- */
+function dealDamage(e,amount,element,opt){
+  opt=opt||{};
+  var mult=(e.res&&e.res[element]!=null)?e.res[element]:1;
+  var a=amount*mult;
+  if(state.time<player.empowerUntil) a*=1.5;
+  if(state.time<player.weakUntil) a*=0.6;
+  if(state.time<e.vulnerableUntil) a*=1.5;
+  a=Math.max(1,Math.round(a));
+  if(e.dummy){ dummyLog.push({t:state.time,a:a}); dummyTotal+=a; if(a>dummyMax) dummyMax=a; }
+  else e.hp-=a;
+  var col=mult>1?'#fb923c':(mult<1?'#94a3b8':(ELEMENTS[element]?ELEMENTS[element].color:'#ffd166'));
+  floater(e.x+rnd(-10,10),e.y-e.r-6,(mult>1?'▲':(mult<1?'▼':''))+a,col,opt.dot?0.7:1.1);
+  if(!e.dummy&&e.hp<=0&&!e.dead) killEnemy(e);
+  return a;
+}
+function killEnemy(e){
+  if(e.dead) return;
+  e.dead=true; state.kills++; state.score+=e.boss?1000:100;
+  burst(e.x,e.y,e.boss?'#fb7185':e.color,e.boss?36:16);
+}
+function healPlayer(amount){
+  var a=Math.min(amount,player.maxHp-player.hp);
+  player.hp+=a; if(a>=1) floater(player.x,player.y-28,'+'+Math.round(a),'#4ade80'); burst(player.x,player.y,'#4ade80',10);
+}
+function hurtPlayer(amount,ignoreShield){
+  if(!isActive()) return;
+  if(state.time<player.shieldUntil&&!ignoreShield){ floater(player.x,player.y-28,'BLOCK','#2dd4bf',0.6); return; }
+  if(state.time<player.vulnUntil) amount*=1.5;
+  player.hp-=amount; burst(player.x,player.y,'#fb7185',8);
+  floater(player.x+rnd(-8,8),player.y-30,'-'+Math.round(amount),'#fb7185',0.8);
+  if(player.hp<=0){ player.hp=0; gameOver(); }
+}
+
+/* ---------------- enemies ---------------- */
+function makeEnemy(def,x,y,floorN,dummy){
+  var boss=!!def.ring;
+  var sc=1+CFG.enemyHpPerFloor*(floorN-1);
+  var hp=def.hp*(boss?(1+0.1*(floorN-1)):sc);
+  var e={id:nextId++,def:def,x:x,y:y,r:def.r,hp:hp,maxHp:hp,speed:def.speed*(1+0.012*(floorN-1)),
+    dmg:def.dmg*(1+CFG.enemyDmgPerFloor*(floorN-1)),color:def.color,res:def.res||{},ai:boss?'boss':(def.ai||'chase'),boss:boss,
+    vx:0,vy:0,frozenUntil:0,stunUntil:0,gravUntil:0,slowUntil:0,weakenUntil:0,vulnerableUntil:0,poison:null,
+    hitCd:0,shotAt:state.time+rnd(1,def.fireEvery||2.5),ringAt:state.time+2.5,dead:false,dummy:!!dummy};
+  return e;
+}
+function farSpawn(minDist){
+  for(var i=0;i<30;i++){
+    var x=rnd(70,WORLD_W-70), y=rnd(70,WORLD_H-70);
+    if(Math.hypot(x-player.x,y-player.y)>=minDist) return {x:x,y:y};
+  }
+  return {x:player.x<WORLD_W/2?WORLD_W-90:90,y:player.y<WORLD_H/2?WORLD_H-90:90};
+}
+function spawnFloor(n){
+  var boss=(n%CFG.bossEvery===0);
+  var count=Math.min(3+Math.ceil(n*1.4),14);
+  var made=0;
+  if(boss){ var bp=farSpawn(600); enemies.push(makeEnemy(bossFor(n),bp.x,bp.y,n,false)); count=Math.floor(count/2); made=1; }
+  var pool=Object.keys(ENEMY_TYPES).map(function(k){return ENEMY_TYPES[k]}).filter(function(T){return T.min<=n});
+  var tw=0; pool.forEach(function(T){ tw+=T.w; });
+  for(var i=0;i<count;i++){
+    var r=Math.random()*tw, T=pool[0];
+    for(var j=0;j<pool.length;j++){ r-=pool[j].w; if(r<=0){ T=pool[j]; break; } }
+    var p=farSpawn(420); enemies.push(makeEnemy(T,p.x,p.y,n,false)); made++;
+  }
+  return {count:made,boss:boss};
+}
+function spawnDummy(){
+  var def=DUMMY_LIST[state.dummyIdx%DUMMY_LIST.length];
+  var e=makeEnemy(def,WORLD_W/2+240,WORLD_H/2,1,true);
+  e.hp=e.maxHp=9999; e.boss=false; e.ai='dummy'; e.home={x:e.x,y:e.y};
+  enemies=[e]; dummyLog=[]; dummyTotal=0; dummyMax=0;
+}
+function cycleDummy(){
+  if(state.phase!=='prep') return;
+  state.dummyIdx=(state.dummyIdx+1)%DUMMY_LIST.length; spawnDummy(); updatePrepUI();
+}
+function clearEntities(){ enemies=[];eShots=[];pShots=[];zones=[];strikes=[];rings=[];bolts=[];gravPoint=null; }
+
+/* ---------------- phases: prep room <-> floors ---------------- */
+function resetPlayerStatus(){
+  Object.assign(player,{shieldUntil:0,frozenUntil:0,slowUntil:0,weakUntil:0,vulnUntil:0,hasteUntil:0,empowerUntil:0,regenUntil:0,focusUntil:0,dashCd:0,vx:0,vy:0});
+}
+function enterPrep(afterBoss){
+  state.phase='prep'; state.clearTimer=0; clearEntities(); resetPlayerStatus();
+  var n=state.floor+1;
+  player.x=WORLD_W/2; player.y=WORLD_H/2; player.hp=player.maxHp;
+  player.maxMana=manaMaxFor(n); player.mana=player.maxMana;
+  slots.forEach(function(s){ s.cdUntil=0; }); state.freeCdUntil=0;
+  spawnDummy();
+  log(afterBoss?t().logBossPrep(state.floor):t().logPrep(n));
+  showToast(t().prepBanner);
+  renderSlots(); updateInputUI(); updatePrepUI(); updateCam();
+}
+function startFloor(n){
+  state.phase='floor'; state.floor=n; state.clearTimer=0; clearEntities();
+  var newMax=manaMaxFor(n), diff=newMax-player.maxMana;
+  player.maxMana=newMax; if(diff>0) player.mana=Math.min(newMax,player.mana+diff);
+  var info=spawnFloor(n);
+  log(t().logFloor(n,info.count,info.boss));
+  showToast(info.boss?t().bossToast(n,bossFor(n)[lang]):'FLOOR '+n);
+  renderSlots(); updateInputUI(); updatePrepUI();
+}
+function onFloorClear(){
+  state.score+=50*state.floor;
+  player.hp=Math.min(player.maxHp,player.hp+CFG.clearHeal);
+  log(t().logClear(state.floor));
+  if(state.floor%CFG.bossEvery===0) enterPrep(true);
+  else startFloor(state.floor+1);
+}
+function startGame(){
+  clearEntities(); particles=[]; floaters=[];
+  Object.assign(state,{paused:false,over:false,floor:0,score:0,kills:0,time:0,freeCdUntil:0,clearTimer:0});
+  player.hp=player.maxHp=CFG.hpMax; player.maxMana=manaMaxFor(1); player.mana=player.maxMana;
+  casting=false; castBtn.disabled=false;
+  setChanting(false); prewarmOllama(null,false);
+  overlay.hidden=true; $('pauseBtn').disabled=false; $('restartBtn').disabled=false; $('pauseBtn').textContent=t().pause;
+  logEl.innerHTML=''; log(t().gameStart);
+  enterPrep(false); canvas.focus();
+}
+function gameOver(){
+  state.phase='over'; state.over=true; setChanting(false); casting=false; castBtn.disabled=false;
+  if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); canvas.focus();
+  ovTitle.textContent=t().gameOver; ovText.textContent=t().gameOverText(state.floor,state.score,state.kills);
+  startBtn.textContent=t().retry; overlay.hidden=false; updateInputUI(); updatePrepUI();
+}
+
+/* ---------------- spell effects ---------------- */
+function spawnProjectiles(s){
+  var n=s.count, el=s.element, now=state.time;
+  for(var i=0;i<n;i++){
+    var p={x:player.x,y:player.y,size:s.size,damage:s.damage,element:el,pat:s.pattern,pierceLeft:s.pierce,bounceLeft:s.bounce,
+           until:now+s.duration,hit:{},hitCd:{},dead:false,vx:0,vy:0,ang:0,rad:0,color:(ELEMENTS[el]||ELEMENTS.plain).color};
+    if(s.pattern==='orbit'){ p.ang=i/n*Math.PI*2; p.rad=64+s.size*0.8; p.x=player.x+Math.cos(p.ang)*p.rad; p.y=player.y+Math.sin(p.ang)*p.rad; }
+    else {
+      var a=Math.random()*Math.PI*2, sp=s.pattern==='homing'?300:380;
+      p.vx=Math.cos(a)*sp; p.vy=Math.sin(a)*sp; p.speed=sp;
+    }
+    pShots.push(p);
+  }
+  burst(player.x,player.y,(ELEMENTS[el]||ELEMENTS.plain).color,10);
+}
+function spawnZone(s){
+  var now=state.time, col=(ELEMENTS[s.element]||ELEMENTS.fire).color;
+  if(s.zone==='beacon'){
+    zones.push({kind:'beacon',x:player.x,y:player.y,el:s.element,color:col,dmg:s.damage,radius:s.radius,startAt:now+s.delay,started:false,
+                strikesLeft:s.count,gap:0.6,nextStrike:0,until:now+s.delay+s.count*0.6+1.2,dead:false,doneAt:0});
+  } else {
+    zones.push({kind:'floor',x:player.x,y:player.y,el:s.element,color:col,dmg:s.damage,radius:s.radius,interval:s.interval,tick:0,until:now+s.duration,dead:false,born:now});
+  }
+  addRing(player.x,player.y,s.zone==='beacon'?40:s.radius,col,0.5);
+}
+function applyEffect(s){
+  var now=state.time, d, i;
+  switch(s.effect){
+    case 'slide':
+      var dv={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[s.direction]||[1,0];
+      liveEnemies().forEach(function(e){ var k=e.boss?0.3:1; e.vx+=dv[0]*480*k; e.vy+=dv[1]*480*k; dealDamage(e,s.damage,'wind'); });
+      addRing(player.x,player.y,150,ELEMENTS.wind.color,0.4); break;
+    case 'freeze':
+      liveEnemies().forEach(function(e){ e.frozenUntil=Math.max(e.frozenUntil,now+s.duration*bm(e)); burst(e.x,e.y,ELEMENTS.ice.color,8); });
+      addRing(player.x,player.y,220,ELEMENTS.ice.color,0.5); break;
+    case 'explode':
+      liveEnemies().forEach(function(e){
+        var dx=e.x-player.x, dy=e.y-player.y, dd=Math.hypot(dx,dy)||1;
+        if(dd<=s.radius+e.r){ var k=e.boss?0.3:1; dealDamage(e,s.damage,'fire'); e.vx+=dx/dd*420*k; e.vy+=dy/dd*420*k; }
+      });
+      addRing(player.x,player.y,s.radius,'#f59e0b',0.45); burst(player.x,player.y,'#f59e0b',34); break;
+    case 'gravity':
+      gravPoint={x:player.x,y:player.y,until:now+s.duration};
+      liveEnemies().forEach(function(e){ e.gravUntil=Math.max(e.gravUntil,now+s.duration*bm(e)); });
+      addRing(player.x,player.y,60,'#2dd4bf',0.6); break;
+    case 'swap':
+      var n=nearestEnemy();
+      if(n){ var tx=n.x,ty=n.y; n.x=player.x; n.y=player.y; player.x=tx; player.y=ty; player.vx=0; player.vy=0; burst(tx,ty,'#2dd4bf',20); }
+      break;
+    case 'damage':
+      targetsOf(s).forEach(function(e){ dealDamage(e,s.damage,'thunder'); addBolt(e.x,e.y,ELEMENTS.thunder.color); burst(e.x,e.y,ELEMENTS.thunder.color,6); }); break;
+    case 'earth':
+      liveEnemies().forEach(function(e){ dealDamage(e,s.damage,'earth'); e.stunUntil=Math.max(e.stunUntil,now+s.duration*bm(e)); burst(e.x,e.y,ELEMENTS.earth.color,8); });
+      addRing(player.x,player.y,200,ELEMENTS.earth.color,0.4); break;
+    case 'impact':
+      liveEnemies().forEach(function(e){ dealDamage(e,s.damage,'plain'); burst(e.x,e.y,'#cbd5e1',5); }); break;
+    case 'projectile': spawnProjectiles(s); break;
+    case 'zone': spawnZone(s); break;
+    case 'poison':
+      targetsOf(s).forEach(function(e){
+        e.poison={until:now+s.duration,dmg:s.damage,interval:s.interval,t:0}; burst(e.x,e.y,ELEMENTS.poison.color,6);
+      }); break;
+    case 'heal': healPlayer(s.amount); break;
+    case 'regen': player.regenUntil=now+s.duration; player.regenRate=s.amount/s.duration; player.regenAcc=0; floater(player.x,player.y-28,'REG','#34d399'); break;
+    case 'shield': player.shieldUntil=now+s.duration; burst(player.x,player.y,'#2dd4bf',14); break;
+    case 'haste': player.hasteUntil=now+s.duration; floater(player.x,player.y-28,'SPD↑','#4ade80'); burst(player.x,player.y,'#4ade80',14); break;
+    case 'empower': player.empowerUntil=now+s.duration; floater(player.x,player.y-28,'ATK↑','#facc15'); burst(player.x,player.y,'#facc15',14); break;
+    case 'focus': player.focusUntil=now+s.duration; player.focusRate=s.rate; floater(player.x,player.y-28,'MP↑','#818cf8'); burst(player.x,player.y,'#818cf8',14); break;
+    case 'slow': targetsOf(s).forEach(function(e){ e.slowUntil=Math.max(e.slowUntil,now+s.duration*(e.boss?0.6:1)); }); burst(player.x,player.y,'#c4b5fd',12); break;
+    case 'weaken': targetsOf(s).forEach(function(e){ e.weakenUntil=Math.max(e.weakenUntil,now+s.duration*(e.boss?0.6:1)); }); burst(player.x,player.y,'#fda4af',12); break;
+    case 'vulnerable': targetsOf(s).forEach(function(e){ e.vulnerableUntil=Math.max(e.vulnerableUntil,now+s.duration*(e.boss?0.6:1)); }); burst(player.x,player.y,'#fca5a5',12); break;
+    case 'execute':
+      targetsOf(s).forEach(function(e){
+        if(e.dummy){ floater(e.x,e.y-e.r-8,t().deathMark,'#f43f5e',1.4); burst(e.x,e.y,'#f43f5e',20); return; }
+        if(e.boss){ var a=Math.round(e.maxHp*0.25); e.hp-=a; floater(e.x,e.y-e.r-8,'-'+a,'#f43f5e',1.4); if(e.hp<=0) killEnemy(e); }
+        else { floater(e.x,e.y-e.r-8,t().deathMark,'#f43f5e',1.4); e.hp=0; killEnemy(e); }
+        addBolt(e.x,e.y,'#f43f5e');
+      }); break;
+  }
+  enemies=enemies.filter(function(e){return !e.dead||e.keep});
+}
+function applyPrice(price){
+  var now=state.time;
+  price.items.forEach(function(it){
+    var m=PRICE_MAG[it.id]*(it.strong?1:0.5);
+    switch(it.id){
+      case 'slow_self': player.slowUntil=Math.max(player.slowUntil,now)+m; break;
+      case 'weak_self': player.weakUntil=Math.max(player.weakUntil,now)+m; break;
+      case 'vuln_self': player.vulnUntil=Math.max(player.vulnUntil,now)+m; break;
+      case 'frozen_self': player.frozenUntil=Math.max(player.frozenUntil,now)+m; break;
+      case 'hp_loss': var l=Math.round(m); player.hp=Math.max(1,player.hp-l); floater(player.x,player.y-30,'-'+l+' HP','#f43f5e',1.2); burst(player.x,player.y,'#f43f5e',14); break;
+      case 'mana_loss': player.mana=Math.max(0,player.mana-m); floater(player.x,player.y-30,'-'+Math.round(m)+' MP','#818cf8',1.2); break;
+      case 'cd_up':
+        slots.forEach(function(sl){ sl.cdUntil=Math.max(sl.cdUntil,now)+m; sl.cdTotal=Math.max(sl.cdTotal,sl.cdUntil-now); });
+        state.freeCdUntil=Math.max(state.freeCdUntil,now)+m; break;
+    }
+  });
+}
+
+/* ---------------- casting: slots (instant, own cooldown) and free chant (AI wait) ---------------- */
+function tryCast(sp,slotIdx){
+  if(!isActive()) return false;
+  var d=t();
+  if(player.mana<sp.cost){
+    showToast(d.noMana(sp.cost,Math.floor(player.mana)));
+    log(d.logFizzle(sp.name,sp.cost,Math.floor(player.mana))); showSpell(sp); return false;
+  }
+  player.mana-=sp.cost;
+  sp.effects.forEach(applyEffect);
+  if(slotIdx!=null){ var sl=slots[slotIdx]; sl.cdTotal=sp.cd; sl.cdUntil=state.time+sp.cd; }
+  else state.freeCdUntil=state.time+CFG.freeCd;
+  if(sp.price) applyPrice(sp.price);
+  lastSpell=sp; showSpell(sp);
+  chantLabel.textContent=d.fired(sp.name,spellNames(sp),sp.source==='ollama'?(d.srcOllama+(sp.cached?d.savedTag:'')):d.srcLocal);
+  log(d.logCast(sp.name,spellNames(sp),sp.cost,slotIdx!=null?(slotIdx+1):0));
+  return true;
+}
+function castSlot(i){
+  if(!isActive()||state.paused) return false;
+  var sl=slots[i], d=t();
+  if(!sl||!sl.text){ showToast(d.slotEmptyToast(i+1)); return false; }
+  if(sl.busy||!sl.spell){ showToast(d.slotBusyToast); return false; }
+  if(state.time<sl.cdUntil){ showToast(d.slotCdToast(r1(sl.cdUntil-state.time))); return false; }
+  return tryCast(sl.spell,i);
+}
+function judge(text){
+  var d=t();
+  if($('useOllama').checked){
+    $('ollamaStatus').textContent=d.ollamaAsking;
+    return tryOllama(text).then(function(sp){
+      var mdl=$('ollamaModel').value||'qwen3.5:4b', ja=lang==='ja';
+      if(sp){
+        setAi('ready');
+        $('ollamaStatus').textContent=sp.cached
+          ?(ja?'状態：保存済みのAI判断を使用しました（'+mdl+'・再問い合わせなし）':'Status: reused a saved AI judgment ('+mdl+', no new request)')
+          :((ja?'状態：Ollama（':'Status: interpreted by Ollama (')+mdl+(ja?'）で解釈しました':')')+timingText(sp.timing));
+        refreshCacheCount();
+        return sp;
+      }
+      setAi('down');
+      $('ollamaStatus').textContent=ja?'状態：Ollamaに届かなかったため、ローカル解釈にフォールバックしました':'Status: Ollama unreachable — fell back to local interpretation';
+      return localJudge(text);
+    });
+  }
+  $('ollamaStatus').textContent=d.ollamaLocal;
+  return Promise.resolve(localJudge(text));
+}
+function loadSlots(){
+  try{ var a=JSON.parse(localStorage.getItem('chantSlots_v1')||'[]'); if(Array.isArray(a)) a.forEach(function(tx,i){ if(slots[i]&&typeof tx==='string') slots[i].text=tx.slice(0,120); }); }catch(e){}
+}
+function saveSlots(){ try{ localStorage.setItem('chantSlots_v1',JSON.stringify(slots.map(function(s){return s.text}))); }catch(e){} }
+function registerSlot(i,text,quiet){
+  text=(text||'').trim(); if(!text||!slots[i]) return;
+  if(state.phase==='floor'){ showToast(t().prepOnly); return; }
+  var sl=slots[i]; sl.text=text; sl.spell=null; sl.busy=true; sl.cdUntil=0; sl.token++;
+  var tok=sl.token;
+  renderSlots(); saveSlots();
+  judge(text).then(function(sp){
+    if(sl.token!==tok) return;
+    sl.spell=sp; sl.busy=false; renderSlots();
+    if(!quiet){ showSpell(sp); log(t().logRegister(i+1,text,spellNames(sp),sp.cost)); }
+  });
+}
+function freeCast(text){
+  if(state.phase!=='floor'||casting||state.paused) return false;
+  text=(text||'').trim();
+  if(!text){ showToast(t().enterName); spellInput.focus(); return false; }
+  if(state.time<state.freeCdUntil){ showToast(t().onCooldown); return false; }
+  casting=true; castBtn.disabled=true; chantLabel.textContent=t().chantingFree;
+  judge(text).then(function(sp){
+    casting=false; castBtn.disabled=false;
+    if(!isActive()) return;
+    tryCast(sp,null);
+  });
+  return true;
+}
+
+/* ---------------- main update ---------------- */
+function tryDash(){
+  if(state.time<player.dashCd||!isActive()) return;
+  player.dashUntil=state.time+0.16; player.dashCd=state.time+1.4;
+}
+var touchDirs={};
+function update(dt,rdt){
+  var now;
+  state.time+=dt; now=state.time;
+  /* --- player --- */
+  var mx=0,my=0;
+  if(keys['w']||keys['arrowup']||touchDirs.up) my-=1;
+  if(keys['s']||keys['arrowdown']||touchDirs.down) my+=1;
+  if(keys['a']||keys['arrowleft']||touchDirs.left) mx-=1;
+  if(keys['d']||keys['arrowright']||touchDirs.right) mx+=1;
+  if(dragTarget){ var ddx=dragTarget.x-player.x,ddy=dragTarget.y-player.y,dd=Math.hypot(ddx,ddy); if(dd>14){mx=ddx/dd;my=ddy/dd;} }
+  if(keys['shift']||keys[' ']) tryDash();
+  var sp=CFG.speed*(now<player.dashUntil?2.6:1)*(now<player.frozenUntil?0.25:1)*(now<player.slowUntil?0.5:1)*(now<player.hasteUntil?1.55:1);
+  var len=Math.hypot(mx,my)||1, moving=(mx||my)?1:0;
+  player.x+=(mx/len)*sp*dt*moving+player.vx*dt;
+  player.y+=(my/len)*sp*dt*moving+player.vy*dt;
+  player.vx*=0.86; player.vy*=0.86;
+  player.x=clamp(player.x,player.r,WORLD_W-player.r); player.y=clamp(player.y,player.r,WORLD_H-player.r);
+  var regen=(state.phase==='prep')?CFG.prepManaRegen:(CFG.manaRegen+(now<player.focusUntil?player.focusRate:0));
+  player.mana=Math.min(player.maxMana,player.mana+regen*rdt);
+  if(now<player.regenUntil){
+    player.regenAcc+=player.regenRate*dt;
+    if(player.regenAcc>=1){ var hh=Math.floor(player.regenAcc); player.regenAcc-=hh; healPlayer(hh); }
+  }
+  /* --- enemies --- */
+  enemies.forEach(function(e){
+    if(e.dead) return;
+    if(e.poison){
+      if(now<e.poison.until){ e.poison.t+=dt; var guard=0; while(e.poison.t>=e.poison.interval&&guard++<8){ e.poison.t-=e.poison.interval; dealDamage(e,e.poison.dmg,'poison',{dot:true}); if(e.dead) return; } }
+      else e.poison=null;
+    }
+    if(e.dummy){
+      e.x+=(e.home.x-e.x)*Math.min(1,dt*2); e.y+=(e.home.y-e.y)*Math.min(1,dt*2); e.vx=0; e.vy=0; return;
+    }
+    if(gravPoint&&now<e.gravUntil&&now<gravPoint.until){
+      var gx=gravPoint.x-e.x, gy=gravPoint.y-e.y, gl=Math.hypot(gx,gy)||1;
+      var k=e.boss?0.35:1; e.vx+=gx/gl*2400*dt*k; e.vy+=gy/gl*2400*dt*k;
+    }
+    var blocked=now<e.frozenUntil||now<e.stunUntil;
+    if(!blocked) enemyAI(e,dt);
+    e.x+=e.vx*dt; e.y+=e.vy*dt; e.vx*=0.88; e.vy*=0.88;
+    e.x=clamp(e.x,e.r,WORLD_W-e.r); e.y=clamp(e.y,e.r,WORLD_H-e.r);
+    if(!blocked&&Math.hypot(player.x-e.x,player.y-e.y)<player.r+e.r&&now>e.hitCd){
+      e.hitCd=now+0.9; hurtPlayer(e.dmg*(now<e.weakenUntil?0.55:1),false);
+    }
+  });
+  /* --- enemy shots --- */
+  eShots.forEach(function(s){
+    s.x+=s.vx*dt; s.y+=s.vy*dt;
+    if(now>s.until||s.x<0||s.y<0||s.x>WORLD_W||s.y>WORLD_H){ s.dead=true; return; }
+    if(Math.hypot(player.x-s.x,player.y-s.y)<player.r+s.r){ s.dead=true; hurtPlayer(s.dmg,false); }
+  });
+  eShots=eShots.filter(function(s){return !s.dead});
+  /* --- player projectiles --- */
+  pShots.forEach(function(p){ updateShot(p,dt,now); });
+  pShots=pShots.filter(function(p){return !p.dead});
+  /* --- placed magic --- */
+  zones.forEach(function(z){ updateZone(z,dt,now); });
+  zones=zones.filter(function(z){return !z.dead});
+  strikes.forEach(function(s){
+    if(now>=s.at){
+      s.dead=true; addBolt(s.x,s.y,s.color); addRing(s.x,s.y,s.r,s.color,0.35); burst(s.x,s.y,s.color,10);
+      liveEnemies().forEach(function(e){ if(Math.hypot(e.x-s.x,e.y-s.y)<=s.r+e.r*0.6) dealDamage(e,s.dmg,s.el); });
+    }
+  });
+  strikes=strikes.filter(function(s){return !s.dead});
+  enemies=enemies.filter(function(e){return !e.dead});
+  /* --- cosmetic --- */
+  particles.forEach(function(p){ p.x+=p.vx*dt; p.y+=p.vy*dt; });
+  particles=particles.filter(function(p){return now-p.start<p.dur});
+  floaters=floaters.filter(function(f){return now-f.start<f.dur});
+  rings=rings.filter(function(r){return now-r.start<r.dur});
+  bolts=bolts.filter(function(b){return now-b.start<b.dur});
+  if(gravPoint&&now>gravPoint.until) gravPoint=null;
+  /* --- floor progress --- */
+  if(state.phase==='floor'&&!state.over){
+    if(liveEnemies().length===0){ state.clearTimer+=dt; if(state.clearTimer>1.6) onFloorClear(); }
+  }
+  updateCam();
+}
+function enemyAI(e,dt){
+  var now=state.time, dx=player.x-e.x, dy=player.y-e.y, d=Math.hypot(dx,dy)||1;
+  var spd=e.speed*(now<e.slowUntil?0.45:1);
+  var dmgMul=now<e.weakenUntil?0.55:1;
+  if(e.ai==='shooter'){
+    var pref=270;
+    if(d>pref+40){ e.x+=dx/d*spd*dt; e.y+=dy/d*spd*dt; }
+    else if(d<pref-60){ e.x-=dx/d*spd*dt; e.y-=dy/d*spd*dt; }
+    else { e.x+=(-dy/d)*spd*0.5*dt; e.y+=(dx/d)*spd*0.5*dt; }
+    if(now>=e.shotAt&&d<560){
+      e.shotAt=now+e.def.fireEvery*rnd(0.85,1.2);
+      eShots.push({x:e.x,y:e.y,vx:dx/d*210,vy:dy/d*210,r:6,dmg:e.def.shot*(1+CFG.enemyDmgPerFloor*(Math.max(1,state.floor)-1))*dmgMul,until:now+4,color:e.def.shotColor||'#fde68a'});
+    }
+  } else {
+    e.x+=dx/d*spd*dt; e.y+=dy/d*spd*dt;
+    if(e.ai==='boss'&&now>=e.ringAt){
+      var enraged=e.hp<e.maxHp*0.5, n=e.def.ring+(enraged?4:0);
+      e.ringAt=now+e.def.ringEvery*(enraged?0.7:1);
+      var off=Math.random()*Math.PI*2;
+      for(var i=0;i<n;i++){
+        var a=off+i/n*Math.PI*2;
+        eShots.push({x:e.x,y:e.y,vx:Math.cos(a)*190,vy:Math.sin(a)*190,r:7,dmg:e.dmg*0.55*dmgMul,until:now+4.5,color:e.color});
+      }
+      addRing(e.x,e.y,e.r+30,e.color,0.4);
+    }
+  }
+}
+function updateShot(p,dt,now){
+  if(now>p.until){ p.dead=true; return; }
+  if(p.pat==='orbit'){
+    p.ang+=3.2*dt; p.x=player.x+Math.cos(p.ang)*p.rad; p.y=player.y+Math.sin(p.ang)*p.rad;
+  } else {
+    if(p.pat==='homing'){
+      var best=null,bd=1e12;
+      enemies.forEach(function(e){ if(e.dead||p.hit[e.id]) return; var dd=(e.x-p.x)*(e.x-p.x)+(e.y-p.y)*(e.y-p.y); if(dd<bd){bd=dd;best=e;} });
+      if(best){
+        var cur=Math.atan2(p.vy,p.vx), des=Math.atan2(best.y-p.y,best.x-p.x), da=des-cur;
+        while(da>Math.PI) da-=Math.PI*2; while(da<-Math.PI) da+=Math.PI*2;
+        cur+=clamp(da,-4.5*dt,4.5*dt); p.vx=Math.cos(cur)*p.speed; p.vy=Math.sin(cur)*p.speed;
+      }
+    }
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+    if(p.x<p.size||p.x>WORLD_W-p.size){ if(p.bounceLeft>0){ p.bounceLeft--; p.vx=-p.vx; p.x=clamp(p.x,p.size,WORLD_W-p.size); } else { p.dead=true; return; } }
+    if(p.y<p.size||p.y>WORLD_H-p.size){ if(p.bounceLeft>0){ p.bounceLeft--; p.vy=-p.vy; p.y=clamp(p.y,p.size,WORLD_H-p.size); } else { p.dead=true; return; } }
+  }
+  for(var i=0;i<enemies.length;i++){
+    var e=enemies[i]; if(e.dead) continue;
+    if(Math.hypot(e.x-p.x,e.y-p.y)>=e.r+p.size) continue;
+    if(p.pat==='orbit'){
+      if((p.hitCd[e.id]||0)>now) continue;
+      p.hitCd[e.id]=now+0.6; dealDamage(e,p.damage,p.element); burst(p.x,p.y,p.color,3);
+    } else {
+      if(p.hit[e.id]) continue;
+      p.hit[e.id]=1; dealDamage(e,p.damage,p.element); burst(p.x,p.y,p.color,4);
+      if(!e.boss){ var kx=p.vx,ky=p.vy,kl=Math.hypot(kx,ky)||1; e.vx+=kx/kl*80; e.vy+=ky/kl*80; }
+      p.pierceLeft--; if(p.pierceLeft<=0){ p.dead=true; return; }
+    }
+  }
+}
+function updateZone(z,dt,now){
+  if(z.kind==='floor'){
+    z.tick+=dt; var guard=0;
+    while(z.tick>=z.interval&&guard++<6){
+      z.tick-=z.interval;
+      liveEnemies().forEach(function(e){ if(Math.hypot(e.x-z.x,e.y-z.y)<=z.radius+e.r*0.4) dealDamage(e,z.dmg,z.el,{dot:true}); });
+    }
+    if(now>z.until) z.dead=true;
+  } else {
+    if(!z.started&&now>=z.startAt){ z.started=true; z.nextStrike=now; }
+    if(z.started&&z.strikesLeft>0&&now>=z.nextStrike){
+      var tgt=liveEnemies(), px, py;
+      if(tgt.length&&Math.random()<0.35){ var e=pick(tgt); px=e.x; py=e.y; }
+      else { var a=Math.random()*Math.PI*2, rr=Math.sqrt(Math.random())*280; px=clamp(z.x+Math.cos(a)*rr,30,WORLD_W-30); py=clamp(z.y+Math.sin(a)*rr,30,WORLD_H-30); }
+      strikes.push({x:px,y:py,at:now+0.55,r:z.radius,dmg:z.dmg,el:z.el,color:z.color,born:now,dead:false});
+      z.strikesLeft--; z.nextStrike=now+z.gap;
+    }
+    if(now>z.until||(z.started&&z.strikesLeft<=0&&strikes.length===0&&now>z.nextStrike+0.8)) z.dead=true;
+  }
+}
+function updateCam(){
+  cam.x=clamp(player.x-VIEW_W/2,0,WORLD_W-VIEW_W);
+  cam.y=clamp(player.y-VIEW_H/2,0,WORLD_H-VIEW_H);
+}
+/* prep-room dummy statistics */
+function dummyDps(){
+  var now=state.time, sum=0, keep=[];
+  dummyLog.forEach(function(x){ if(now-x.t<=5){ sum+=x.a; keep.push(x); } });
+  dummyLog=keep; return sum/5;
+}
+
+/* ===================== PART 5: UI / drawing / input / init ===================== */
+var shownSpell=null;
+function t(){ return I[lang]; }
+
+/* ---------------- slots ---------------- */
+function renderSlots(){
+  var box=$('slots'); if(!box) return;
+  var d=t(), html='';
+  slots.forEach(function(s,i){
+    var cls='slot'+((i===selSlot&&state.phase==='prep')?' sel':'')+(s.busy?' busy':'');
+    var name=s.text?esc(s.text):'<span style="color:var(--muted);font-weight:500">'+d.slotEmpty+'</span>';
+    var meta=s.busy?d.slotBusy:(s.spell?('MP '+s.spell.cost+' ・ CD '+s.spell.cd+'s'):'—');
+    html+='<button type="button" class="'+cls+'" data-i="'+i+'"><span class="k">['+(i+1)+']</span><span class="n">'+name+'</span><span class="m">'+meta+'</span><i class="cdbar"></i></button>';
+  });
+  box.innerHTML=html;
+  updateSlotDom();
+}
+function updateSlotDom(){
+  var box=$('slots'); if(!box) return;
+  var els=box.children;
+  slots.forEach(function(s,i){
+    var el=els[i]; if(!el) return;
+    var bar=el.querySelector('.cdbar'), remain=s.cdUntil-state.time;
+    if(remain>0&&s.cdTotal>0){ bar.style.width=Math.min(100,remain/s.cdTotal*100)+'%'; }
+    else bar.style.width='0';
+    el.classList.toggle('unaffordable',!!(s.spell&&player.mana<s.spell.cost));
+    el.classList.toggle('toobig',!!(s.spell&&s.spell.cost>player.maxMana));
+  });
+}
+$('slots').addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('.slot'):null; if(!b) return;
+  var i=parseInt(b.getAttribute('data-i'),10);
+  if(state.phase==='prep'){
+    if(i===selSlot&&slots[i].spell) castSlot(i);
+    else { selSlot=i; spellInput.value=slots[i].text||''; renderSlots(); updateInputUI(); }
+  } else if(state.phase==='floor') castSlot(i);
+});
+
+/* ---------------- enemy codex ---------------- */
+function renderCodex(){
+  var d=t(), rows='';
+  DUMMY_LIST.forEach(function(def){
+    var tags='';
+    ELEM_IDS.forEach(function(el){
+      var m=def.res&&def.res[el]; if(m==null||m===1) return;
+      tags+='<span class="tag '+(m>1?'weak':'res')+'">'+(m>1?'▲':'▼')+esc(elName(el))+' ×'+m+'</span>';
+    });
+    rows+='<tr><td style="white-space:nowrap"><strong style="color:'+def.color+'">'+esc(def[lang])+(def.ring?' ★':'')+'</strong><br><small>HP '+def.hp+'</small></td><td>'+(tags||'<small>'+d.codexNone+'</small>')+'<br><small>'+esc(lang==='ja'?def.dJa:def.dEn)+'</small></td></tr>';
+  });
+  $('codex').innerHTML='<p class="hint" style="margin:0 0 6px">'+d.codexNote+'</p><table class="codex">'+rows+'</table>';
+}
+
+/* ---------------- spell card ---------------- */
+var RELEVANT={
+  zone_floor:['damage','interval','duration','radius'], zone_beacon:['damage','radius','delay','count'],
+  projectile:['damage','count','pierce','bounce','size','duration']
+};
+function specHtml(s){
+  var d=t(), pl=PLABEL[lang], parts=[];
+  var keys=(s.effect==='zone')?RELEVANT['zone_'+s.zone]:(RELEVANT[s.effect]||(PARAMS[s.effect]||[]).map(function(p){return p[0]}));
+  var head='<strong>'+esc(effName(s.effect))+'</strong>';
+  if(s.effect==='projectile') head+=' <span class="tag res">'+esc(d.patternLabel(s.pattern))+'</span>';
+  if(s.effect==='zone') head+=' <span class="tag res">'+esc(d.zoneLabel(s.zone))+'</span>';
+  var elUsed=(EFFECTS[s.effect].kind==='attack'&&['gravity','swap','impact','execute','freeze','slide','earth','damage','explode'].indexOf(s.effect)<0)||s.effect==='poison';
+  if(elUsed||['freeze','slide','earth','damage','explode'].indexOf(s.effect)>=0){
+    var ec=(ELEMENTS[s.element]||ELEMENTS.plain).color;
+    head+=' <span class="tag" style="background:'+ec+';color:#0d1022">'+esc(elName(s.element))+'</span>';
+  }
+  if(s.target==='nearest') head+=' <span class="tag res">'+esc(d.targetNearest)+'</span>';
+  if(s.effect==='execute') head+=' <span class="tag res">'+esc(s.target==='all'?d.targetAll:d.targetNearest)+'</span>';
+  keys.forEach(function(k){
+    if(s[k]==null) return;
+    var u=(k==='duration'||k==='interval'||k==='delay')?'s':'';
+    parts.push(pl[k]+' '+s[k]+u);
+  });
+  if(s.effect==='slide'&&s.direction) parts.push(d.direction+' '+s.direction);
+  return '<div style="margin:3px 0">'+head+(parts.length?'<br><small style="color:var(--muted)">'+parts.join(' ・ ')+'</small>':'')+'</div>';
+}
+function renderSpellCard(sp){
+  var d=t(), h='';
+  h+='<strong>'+esc(sp.name)+'</strong> — '+esc(spellNames(sp));
+  sp.effects.forEach(function(s){ h+=specHtml(s); });
+  var tooBig=sp.cost>player.maxMana;
+  h+='<div style="margin-top:6px">MP <strong>'+sp.cost+'</strong> ・ CD <strong>'+sp.cd+'s</strong> ・ '+esc(sp.source==='ollama'?(d.srcOllama+(sp.cached?d.savedTag:'')):d.srcLocal)+'</div>';
+  if(tooBig) h+='<div class="priceNote">'+d.tooBig(sp.cost,player.maxMana)+'</div>';
+  if(sp.price){
+    h+='<div class="priceNote" style="margin-top:4px">'+d.priceTitle+(sp.price.lucky?d.priceLucky:'')+'<br>'+sp.price.items.map(function(it){ return '・'+esc(priceLabel(it)); }).join('<br>')+'</div>';
+  }
+  if(sp.reason) h+='<div style="margin-top:6px;color:var(--muted);font-size:12.5px">'+esc(sp.reason)+'</div>';
+  effectCard.innerHTML=h;
+}
+function showSpell(sp){
+  shownSpell=sp; renderSpellCard(sp);
+  jsonOut.textContent=JSON.stringify({name:sp.name,cost:sp.cost,cooldown:sp.cd,effects:sp.effects,price:sp.price?sp.price.items:undefined,engine:sp.source,cached:sp.cached||undefined,reason:sp.reason||undefined},null,2);
+}
+
+/* ---------------- input mode (prep = register, floor = free chant) ---------------- */
+function updateInputUI(){
+  var d=t(), prep=state.phase==='prep';
+  $('castHeading').textContent=prep?d.castHeadingPrep(selSlot+1):d.castHeadingFloor;
+  $('spellLabel').textContent=prep?d.labelPrep(selSlot+1):d.labelFloor;
+  castBtn.textContent=prep?d.btnRegister:d.btnCastFree;
+  $('spellHint').innerHTML=prep?d.hintPrep:d.hintFloor;
+  spellInput.placeholder=d.placeholder;
+  castBtn.disabled=casting||!isActive();
+}
+function updatePrepUI(){
+  var row=$('prepRow'), prep=state.phase==='prep'; if(!row) return;
+  row.classList.toggle('show',prep);
+  if(!prep) return;
+  var n=state.floor+1, d=t(), def=DUMMY_LIST[state.dummyIdx%DUMMY_LIST.length];
+  $('floorBtn').textContent=d.floorBtn(n,n%CFG.bossEvery===0);
+  $('dummyBtn').textContent=d.dummyBtn(def[lang]);
+}
+function updatePrepInfo(){
+  if(state.phase!=='prep') return;
+  var def=DUMMY_LIST[state.dummyIdx%DUMMY_LIST.length];
+  $('prepInfo').textContent=t().prepInfo(def[lang],dummyTotal,r1(dummyDps()),dummyMax);
+}
+$('floorBtn').addEventListener('click',function(){ if(state.phase==='prep') startFloor(state.floor+1); canvas.focus(); });
+$('dummyBtn').addEventListener('click',cycleDummy);
+
+function setChanting(on){
+  if(on===chanting) return;
+  chanting=on;
+  document.querySelector('.canvasWrap').classList.toggle('chanting',on&&state.phase==='floor');
+  if(on){ keys={}; if(state.phase==='floor') chantLabel.textContent=t().chantOn; }
+  else if(chantLabel.textContent===t().chantOn){ chantLabel.textContent=t().chantCancel; }
+}
+function isTypingTarget(el){
+  return !!el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&el.type!=='checkbox'&&el.type!=='radio'));
+}
+function enterChant(){ if(!isActive()||state.paused) return; spellInput.focus(); spellInput.select(); }
+function exitChant(msg){
+  setChanting(false);
+  if(document.activeElement===spellInput) spellInput.blur();
+  canvas.focus();
+  if(msg) chantLabel.textContent=msg;
+}
+function submitInput(){
+  var text=spellInput.value.trim();
+  if(state.phase==='prep'){
+    if(!text){ exitChant(t().chantCancel); return; }
+    var i=selSlot;
+    registerSlot(i,text);
+    selSlot=(i+1)%CFG.slotCount;
+    spellInput.value=slots[selSlot].text||''; spellInput.select();
+    renderSlots(); updateInputUI();
+  } else if(state.phase==='floor'){
+    if(!text){ exitChant(t().chantCancel); return; }
+    if(freeCast(text)) exitChant(null);
+  }
+}
+castBtn.addEventListener('click',submitInput);
+$('clearBtn').addEventListener('click',function(){ spellInput.value=''; spellInput.focus(); });
+spellInput.addEventListener('focus',function(){ if(isActive()) setChanting(true); });
+spellInput.addEventListener('blur',function(){ setChanting(false); });
+spellInput.addEventListener('keydown',function(e){
+  if(e.isComposing||e.keyCode===229) return;
+  if(e.key==='Escape'){ e.preventDefault(); exitChant(t().chantCancel); return; }
+  if(e.key==='Tab'&&state.phase==='prep'){
+    e.preventDefault();
+    selSlot=(selSlot+(e.shiftKey?-1:1)+CFG.slotCount)%CFG.slotCount;
+    spellInput.value=slots[selSlot].text||''; spellInput.select(); renderSlots(); updateInputUI(); return;
+  }
+  if(e.key==='Enter'&&(e.metaKey||e.ctrlKey||!e.shiftKey)){ e.preventDefault(); submitInput(); }
+});
+
+/* ---------------- examples ---------------- */
+function renderExamples(){
+  var wrap=$('examples'); wrap.innerHTML='';
+  EXAMPLES[lang].forEach(function(tx){
+    var b=document.createElement('button'); b.type='button'; b.textContent=tx;
+    b.addEventListener('click',function(){ spellInput.value=tx; if(isActive()){ spellInput.focus(); submitInput(); } else spellInput.focus(); });
+    wrap.appendChild(b);
+  });
+}
+
+/* ---------------- statuses / HUD ---------------- */
+function activePlayerStatuses(){
+  var now=state.time, out=[], ja=lang==='ja';
+  function add(tag,label,cls,until){ if(now<until) out.push({tag:tag,label:label,cls:cls,left:until-now}); }
+  add('SHD',ja?'盾':'Shield','buff',player.shieldUntil);
+  add('SPD↑',ja?'加速':'Haste','buff',player.hasteUntil);
+  add('ATK↑',ja?'攻撃強化':'Empower','buff',player.empowerUntil);
+  add('REG',ja?'再生':'Regen','buff',player.regenUntil);
+  add('MP↑',ja?'魔力回復':'Focus','buff',player.focusUntil);
+  add('FRZ',ja?'足止め（代償）':'Frozen (price)','debuff',player.frozenUntil);
+  add('SLOW',ja?'鈍化（代償）':'Slowed (price)','debuff',player.slowUntil);
+  add('WEAK',ja?'弱体（代償）':'Weakened (price)','debuff',player.weakUntil);
+  add('VULN',ja?'脆弱（代償）':'Vulnerable (price)','debuff',player.vulnUntil);
+  return out;
+}
+function updateStatusRow(){
+  var row=$('statusRow'); if(!row) return;
+  var list=activePlayerStatuses();
+  if(!list.length){ row.innerHTML='<span class="statusChip none">'+esc(t().noStatus)+'</span>'; return; }
+  row.innerHTML=list.map(function(s){ return '<span class="statusChip '+s.cls+'">'+esc(s.tag)+' '+esc(s.label)+' <b>'+s.left.toFixed(1)+'s</b></span>'; }).join('');
+}
+var _statusKey='';
+function updateHUD(){
+  var d=t();
+  $('hpText').textContent=Math.ceil(player.hp)+' / '+player.maxHp;
+  $('manaText').textContent=Math.floor(player.mana)+' / '+player.maxMana;
+  $('hpBar').style.width=Math.max(0,player.hp/player.maxHp*100)+'%';
+  $('manaBar').style.width=Math.max(0,player.mana/player.maxMana*100)+'%';
+  $('floorText').textContent=state.floor||'—'; $('scoreText').textContent=state.score;
+  $('enemyText').textContent=enemies.filter(function(e){return !e.dummy&&!e.dead}).length; $('killText').textContent=state.kills;
+  var remain=state.freeCdUntil-state.time;
+  if(casting){ $('cdText').textContent=d.casting; $('cdBar').style.width='35%'; }
+  else if(remain>0){ $('cdText').textContent=d.cdLeft(r1(remain)); $('cdBar').style.width=Math.max(0,100-remain/Math.max(0.5,CFG.freeCd)*100)+'%'; }
+  else { $('cdText').textContent=d.ready; $('cdBar').style.width='100%'; }
+  var key=activePlayerStatuses().map(function(s){return s.tag+Math.floor(s.left*2)}).join(',');
+  if(key!==_statusKey){ _statusKey=key; updateStatusRow(); }
+  chantBar.style.width=casting?'70%':'0%';
+  updateSlotDom(); updatePrepInfo();
+}
+
+/* ---------------- drawing ---------------- */
+function drawStatusPills(x,y,list){
+  if(!list.length) return;
+  ctx.font='bold 9px "JetBrains Mono",monospace';
+  var widths=list.map(function(s){ return ctx.measureText(s.tag+' '+s.left.toFixed(0)).width+10; });
+  var total=widths.reduce(function(a,b){return a+b},0)+(list.length-1)*3;
+  var cx=x-total/2;
+  list.forEach(function(s,i){
+    ctx.fillStyle=s.color; var wdt=widths[i];
+    ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(cx,y-8,wdt,13,6); else ctx.rect(cx,y-8,wdt,13); ctx.fill();
+    ctx.fillStyle='#0d1022'; ctx.fillText(s.tag+' '+s.left.toFixed(0),cx+5,y+2); cx+=wdt+3;
+  });
+}
+function drawEnemy(e){
+  var now=state.time, frozen=now<e.frozenUntil, poisoned=!!e.poison&&now<e.poison.until;
+  if(e.dummy){
+    ctx.fillStyle=frozen?'#7dd3fc':'#a16207'; ctx.fillRect(e.x-e.r,e.y-e.r,e.r*2,e.r*2);
+    ctx.strokeStyle=e.color; ctx.lineWidth=3; ctx.strokeRect(e.x-e.r,e.y-e.r,e.r*2,e.r*2); ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(e.x,e.y,e.r*0.55,0,Math.PI*2); ctx.strokeStyle='#fde68a'; ctx.stroke();
+    ctx.fillStyle='#fde68a'; ctx.font='bold 11px "JetBrains Mono",monospace'; ctx.textAlign='center'; ctx.fillText('DUMMY',e.x,e.y-e.r-18); ctx.textAlign='left';
+  } else {
+    ctx.fillStyle=frozen?'#7dd3fc':(poisoned?'#84cc16':e.color);
+    ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#12162e'; ctx.beginPath(); ctx.arc(e.x-e.r*0.32,e.y-2,Math.max(2.4,e.r*0.12),0,Math.PI*2); ctx.arc(e.x+e.r*0.32,e.y-2,Math.max(2.4,e.r*0.12),0,Math.PI*2); ctx.fill();
+    if(e.boss){ ctx.fillStyle='#facc15'; ctx.beginPath(); ctx.moveTo(e.x-e.r*0.6,e.y-e.r+2); ctx.lineTo(e.x-e.r*0.35,e.y-e.r-12); ctx.lineTo(e.x,e.y-e.r+2); ctx.lineTo(e.x+e.r*0.35,e.y-e.r-12); ctx.lineTo(e.x+e.r*0.6,e.y-e.r+2); ctx.closePath(); ctx.fill(); }
+    if(e.ai==='shooter'){ ctx.strokeStyle='#fde68a'; ctx.beginPath(); ctx.arc(e.x,e.y,e.r+3,0,Math.PI*2); ctx.stroke(); }
+    var hy=e.y-e.r-10-(e.boss?8:0);
+    ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(e.x-e.r,hy,e.r*2,5);
+    ctx.fillStyle=now<e.vulnerableUntil?'#fca5a5':'#4ade80'; ctx.fillRect(e.x-e.r,hy,e.r*2*Math.max(0,e.hp/e.maxHp),5);
+  }
+  if(frozen){ ctx.strokeStyle='#e0f2fe'; ctx.strokeRect(e.x-e.r-3,e.y-e.r-3,(e.r+3)*2,(e.r+3)*2); }
+  var pills=[];
+  if(frozen) pills.push({tag:'FRZ',left:e.frozenUntil-now,color:'#7dd3fc'});
+  if(now<e.stunUntil) pills.push({tag:'STUN',left:e.stunUntil-now,color:'#fbbf24'});
+  if(now<e.slowUntil) pills.push({tag:'SLOW',left:e.slowUntil-now,color:'#c4b5fd'});
+  if(now<e.weakenUntil) pills.push({tag:'WEAK',left:e.weakenUntil-now,color:'#fda4af'});
+  if(now<e.vulnerableUntil) pills.push({tag:'VULN',left:e.vulnerableUntil-now,color:'#fca5a5'});
+  if(poisoned) pills.push({tag:'PSN',left:e.poison.until-now,color:'#a3e635'});
+  drawStatusPills(e.x,e.y-e.r-(e.dummy?30:18)-(e.boss?8:0),pills);
+}
+function draw(){
+  var now=state.time, d=t();
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#12162e'; ctx.fillRect(0,0,VIEW_W,VIEW_H);
+  ctx.save(); ctx.translate(-Math.round(cam.x),-Math.round(cam.y));
+  ctx.strokeStyle='rgba(140,155,255,.13)'; ctx.lineWidth=1; ctx.beginPath();
+  var gx0=Math.floor(cam.x/40)*40, gy0=Math.floor(cam.y/40)*40, gx, gy;
+  for(gx=gx0;gx<=cam.x+VIEW_W;gx+=40){ ctx.moveTo(gx,cam.y); ctx.lineTo(gx,cam.y+VIEW_H); }
+  for(gy=gy0;gy<=cam.y+VIEW_H;gy+=40){ ctx.moveTo(cam.x,gy); ctx.lineTo(cam.x+VIEW_W,gy); }
+  ctx.stroke();
+  ctx.strokeStyle='rgba(140,155,255,.55)'; ctx.lineWidth=3; ctx.strokeRect(2,2,WORLD_W-4,WORLD_H-4); ctx.lineWidth=1;
+  ctx.fillStyle='rgba(200,208,255,.4)'; ctx.font='11px "JetBrains Mono",monospace'; ctx.fillText('SPEC SHEET — '+WORLD_W+' x '+WORLD_H+' / grid 40',24,34);
+  /* placed magic */
+  zones.forEach(function(z){
+    if(z.kind==='floor'){
+      ctx.globalAlpha=0.16+0.06*Math.sin(now*6); ctx.fillStyle=z.color; ctx.beginPath(); ctx.arc(z.x,z.y,z.radius,0,Math.PI*2); ctx.fill();
+      ctx.globalAlpha=0.7; ctx.strokeStyle=z.color; ctx.setLineDash([6,5]); ctx.beginPath(); ctx.arc(z.x,z.y,z.radius,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
+    } else {
+      ctx.fillStyle=z.color; ctx.fillRect(z.x-5,z.y-22,10,26); ctx.beginPath(); ctx.arc(z.x,z.y-26,7,0,Math.PI*2); ctx.fill();
+      if(!z.started){ var pr=1-(z.startAt-now)/Math.max(0.1,(z.startAt-(z.until-(z.strikesLeft*0.6+1.2)-0))); ctx.strokeStyle=z.color; ctx.globalAlpha=0.6; ctx.beginPath(); ctx.arc(z.x,z.y-26,13,-Math.PI/2,-Math.PI/2+Math.PI*2*clamp(pr,0,1)); ctx.stroke(); ctx.globalAlpha=1; }
+    }
+  });
+  if(gravPoint){ ctx.strokeStyle='rgba(45,212,191,.7)'; ctx.beginPath(); ctx.arc(gravPoint.x,gravPoint.y,52+Math.sin(now*6)*8,0,Math.PI*2); ctx.stroke(); }
+  strikes.forEach(function(s){
+    var p=clamp(1-(s.at-now)/0.55,0,1);
+    ctx.globalAlpha=0.25+0.35*p; ctx.fillStyle=s.color; ctx.beginPath(); ctx.arc(s.x,s.y,s.r*p,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=0.9; ctx.strokeStyle=s.color; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.stroke(); ctx.globalAlpha=1;
+  });
+  enemies.forEach(function(e){ if(!e.dead) drawEnemy(e); });
+  eShots.forEach(function(s){ ctx.fillStyle=s.color; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.stroke(); });
+  pShots.forEach(function(p){
+    ctx.globalAlpha=0.35; ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.size*1.6,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+    ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.stroke(); ctx.lineWidth=1;
+  });
+  rings.forEach(function(r){ var p=(now-r.start)/r.dur; ctx.globalAlpha=Math.max(0,1-p); ctx.strokeStyle=r.color; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(r.x,r.y,r.r*(0.3+0.7*p),0,Math.PI*2); ctx.stroke(); ctx.lineWidth=1; ctx.globalAlpha=1; });
+  bolts.forEach(function(b){
+    var p=(now-b.start)/b.dur; ctx.globalAlpha=Math.max(0,1-p); ctx.strokeStyle=b.color; ctx.lineWidth=4; ctx.beginPath();
+    var yy=b.y-260, xx=b.x+18; ctx.moveTo(xx,yy);
+    for(var k=1;k<=6;k++){ yy=b.y-260+k*(260/6); xx=b.x+((k%2)?-14:14)*(k<6?1:0); ctx.lineTo(xx,yy); }
+    ctx.stroke(); ctx.lineWidth=1; ctx.globalAlpha=1;
+  });
+  particles.forEach(function(p){ ctx.fillStyle=p.color; ctx.globalAlpha=Math.max(0,1-(now-p.start)/p.dur); ctx.fillRect(p.x-3,p.y-3,6,6); ctx.globalAlpha=1; });
+  /* player */
+  if(now<player.shieldUntil){ ctx.strokeStyle='rgba(45,212,191,.9)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(player.x,player.y,player.r+10+Math.sin(now*5)*2,0,Math.PI*2); ctx.stroke(); ctx.lineWidth=1; }
+  if(now<player.hasteUntil){ ctx.strokeStyle='rgba(74,222,128,.55)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(player.x,player.y,player.r+5,0,Math.PI*2); ctx.stroke(); ctx.lineWidth=1; }
+  ctx.fillStyle=now<player.frozenUntil?'#93c5fd':'#f5f3ff';
+  ctx.beginPath(); ctx.arc(player.x,player.y,player.r,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#6d4aff'; ctx.beginPath(); ctx.moveTo(player.x,player.y-player.r-14); ctx.lineTo(player.x-9,player.y-player.r+4); ctx.lineTo(player.x+9,player.y-player.r+4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#171a2e'; ctx.font='bold 11px "Noto Sans JP",sans-serif'; ctx.textAlign='center'; ctx.fillText(d.you,player.x,player.y+4); ctx.textAlign='left';
+  drawStatusPills(player.x,player.y-player.r-30,activePlayerStatuses().map(function(s){ return {tag:s.tag,left:s.left,color:s.cls==='buff'?'#4ade80':'#fda4af'}; }));
+  ctx.font='bold 13px "JetBrains Mono",monospace';
+  floaters.forEach(function(f){ var p=(now-f.start)/f.dur; ctx.globalAlpha=Math.max(0,1-p*p); ctx.fillStyle=f.color; ctx.fillText(f.text,f.x-10,f.y-p*26); ctx.globalAlpha=1; });
+  ctx.restore();
+  /* ---- screen-space overlays ---- */
+  var mw=150, mh=112, mx0=VIEW_W-mw-10, my0=10, sc=mw/WORLD_W;
+  ctx.fillStyle='rgba(8,10,24,.62)'; ctx.fillRect(mx0,my0,mw,mh); ctx.strokeStyle='rgba(140,155,255,.6)'; ctx.strokeRect(mx0+.5,my0+.5,mw,mh);
+  enemies.forEach(function(e){ if(e.dead) return; ctx.fillStyle=e.dummy?'#fbbf24':(e.boss?'#fb7185':'#ff7a59'); var sz=e.boss?5:3; ctx.fillRect(mx0+e.x*sc-sz/2,my0+e.y*sc-sz/2,sz,sz); });
+  ctx.fillStyle='#fff'; ctx.fillRect(mx0+player.x*sc-2,my0+player.y*sc-2,4,4);
+  ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.strokeRect(mx0+cam.x*sc+.5,my0+cam.y*sc+.5,VIEW_W*sc,VIEW_H*sc);
+  ctx.fillStyle='rgba(200,208,255,.7)'; ctx.font='bold 12px "JetBrains Mono",monospace';
+  ctx.fillText('FLOOR '+(state.floor||0)+'   '+(state.phase==='prep'?'PREP':'ENEMIES '+enemies.filter(function(e){return !e.dead&&!e.dummy}).length),14,24);
+  var boss=null; enemies.forEach(function(e){ if(e.boss&&!e.dead) boss=e; });
+  if(boss){
+    var bw=330, bx=(VIEW_W-bw)/2-60;
+    ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(bx,12,bw,12); ctx.fillStyle='#fb7185'; ctx.fillRect(bx,12,bw*Math.max(0,boss.hp/boss.maxHp),12);
+    ctx.strokeStyle='#fecdd3'; ctx.strokeRect(bx+.5,12.5,bw,12);
+    ctx.fillStyle='#fecdd3'; ctx.font='bold 12px "Noto Sans JP",sans-serif'; ctx.textAlign='center'; ctx.fillText('★ '+boss.def[lang]+'  '+Math.ceil(boss.hp)+' / '+Math.round(boss.maxHp),bx+bw/2,40); ctx.textAlign='left';
+  }
+  ctx.textAlign='center';
+  if(state.phase==='prep'){
+    ctx.fillStyle='rgba(250,204,21,.9)'; ctx.font='bold 16px "Noto Sans JP",sans-serif'; ctx.fillText(d.prepTop(state.floor+1),VIEW_W/2-40,VIEW_H-62);
+  }
+  if(chanting&&state.phase==='floor'){
+    ctx.fillStyle='rgba(45,212,191,.09)'; ctx.fillRect(0,0,VIEW_W,VIEW_H);
+    ctx.fillStyle='#2dd4bf'; ctx.font='bold 20px "Noto Sans JP",sans-serif'; ctx.fillText(d.chantBanner,VIEW_W/2,VIEW_H-36);
+  } else if(casting){
+    ctx.fillStyle='rgba(154,131,255,.10)'; ctx.fillRect(0,0,VIEW_W,VIEW_H);
+    ctx.fillStyle='#c4b5fd'; ctx.font='bold 20px "Noto Sans JP",sans-serif'; ctx.fillText(d.thinkBanner,VIEW_W/2,VIEW_H-36);
+  } else if(isActive()&&!state.paused){
+    ctx.fillStyle='rgba(200,208,255,.55)'; ctx.font='bold 13px "Noto Sans JP",sans-serif'; ctx.fillText(state.phase==='prep'?d.enterHintPrep:d.enterHint,VIEW_W/2,VIEW_H-28);
+  }
+  if(state.paused){ ctx.fillStyle='rgba(8,10,24,.55)'; ctx.fillRect(0,0,VIEW_W,VIEW_H); ctx.fillStyle='#fff'; ctx.font='bold 30px "Noto Sans JP",sans-serif'; ctx.fillText(d.paused,VIEW_W/2,VIEW_H/2); }
+  ctx.textAlign='left';
+}
+
+/* ---------------- loop ---------------- */
+var lastT=performance.now();
+function loop(now){
+  var realDt=Math.min(0.05,(now-lastT)/1000); lastT=now;
+  var slowF=(state.phase==='floor'&&(chanting||casting))?CFG.chantSlow:1;
+  if(isActive()&&!state.paused) update(realDt*CFG.gameSpeed*slowF,realDt*slowF);
+  updateHUD(); draw();
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- language ---------------- */
+function applyLang(){
+  var d=t();
+  document.documentElement.lang=lang; document.title=d.docTitle;
+  $('hTitle').textContent=d.title; $('leadText').innerHTML=d.lead;
+  $('hpLabel').textContent='HP'; $('manaLabel').textContent=d.manaLabel; $('cdLabel').textContent=d.cdLabel;
+  $('floorLabel').textContent='FLOOR'; $('scoreLabel').textContent='SCORE'; $('enemiesLabel').textContent=d.enemiesLabel; $('killsLabel').textContent=d.killsLabel;
+  if(state.phase==='title'){ ovTitle.textContent=d.ovTitle; ovText.textContent=d.ovText; startBtn.textContent=d.start; }
+  else if(state.phase==='over'){ ovTitle.textContent=d.gameOver; ovText.textContent=d.gameOverText(state.floor,state.score,state.kills); startBtn.textContent=d.retry; }
+  $('pauseBtn').textContent=state.paused?d.resume:d.pause; $('restartBtn').textContent=d.restart;
+  $('touchNote').innerHTML=d.touchNote;
+  $('specHeading').textContent=d.specHeading; $('codexHeading').textContent=d.codexHeading; $('logHeading').textContent=d.logHeading;
+  $('howtoHeading').textContent=d.howtoHeading; $('examplesHeading').textContent=d.examplesHeading;
+  $('clearBtn').textContent=d.clear;
+  $('settingsSummary').textContent=d.settings; $('settingsLangTitle').textContent=d.settingsLang;
+  $('ollamaHint').innerHTML=d.ollamaHint; $('useOllamaText').textContent=d.useOllama; $('ollamaReasonText').textContent=d.ollamaReason;
+  $('footerText').textContent=d.footer;
+  $('howtoList').innerHTML=d.howto.map(function(h){return '<li>'+h+'</li>'}).join('');
+  var LC=['#4ade80','#facc15','#34d399','#818cf8','#2dd4bf','#7dd3fc','#c4b5fd','#fda4af','#fca5a5','#a3e635','#fbbf24'];
+  $('statusLegend').innerHTML=d.legend.map(function(x,i){ return '<span style="background:'+LC[i%LC.length]+'">'+esc(x)+'</span>'; }).join('');
+  $('langJaBtn').setAttribute('aria-pressed',lang==='ja'?'true':'false'); $('langEnBtn').setAttribute('aria-pressed',lang==='en'?'true':'false');
+  document.querySelectorAll('input[name="langSetting"]').forEach(function(r){ r.checked=(r.value===lang); });
+  renderExamples(); renderSlots(); renderCodex(); updateInputUI(); updatePrepUI(); renderBadge(); refreshCacheCount();
+  if(shownSpell) showSpell(shownSpell); else { effectCard.innerHTML=d.noSpell; jsonOut.textContent=d.jsonPlaceholder; }
+  _statusKey=''; chantLabel.textContent=d.idle;
+  refreshOllamaStatus();
+}
+function setLang(l){ lang=l; applyLang(); }
+$('langJaBtn').addEventListener('click',function(){ setLang('ja'); });
+$('langEnBtn').addEventListener('click',function(){ setLang('en'); });
+document.querySelectorAll('input[name="langSetting"]').forEach(function(r){ r.addEventListener('change',function(){ if(r.checked) setLang(r.value); }); });
+
+/* ---------------- controls ---------------- */
+startBtn.addEventListener('click',startGame);
+$('restartBtn').addEventListener('click',startGame);
+$('pauseBtn').addEventListener('click',function(){
+  if(!isActive()) return; state.paused=!state.paused;
+  this.textContent=state.paused?t().resume:t().pause; chantLabel.textContent=state.paused?t().paused:t().resumed;
+});
+document.addEventListener('keydown',function(e){
+  if(isTypingTarget(e.target)) return;
+  if(e.key==='Enter'){
+    if(e.repeat) return;
+    if(isActive()&&!state.paused){ e.preventDefault(); enterChant(); }
+    else if(!isActive()&&!overlay.hidden&&(!document.activeElement||document.activeElement.tagName!=='BUTTON')){ e.preventDefault(); startGame(); }
+    return;
+  }
+  var k=e.key.toLowerCase();
+  if(isActive()&&!e.repeat&&/^[1-9]$/.test(k)&&+k<=CFG.slotCount){ e.preventDefault(); castSlot(+k-1); return; }
+  if(state.phase==='prep'&&k==='f'&&!e.repeat){ e.preventDefault(); startFloor(state.floor+1); return; }
+  keys[k]=true;
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].indexOf(k)>=0&&isActive()) e.preventDefault();
+});
+document.addEventListener('keyup',function(e){ keys[e.key.toLowerCase()]=false; });
+document.querySelectorAll('.touch button').forEach(function(b){
+  var dir=b.getAttribute('data-dir');
+  function on(e){e.preventDefault(); touchDirs[dir]=true; b.classList.add('active'); if(dir==='dash') tryDash();}
+  function off(e){e.preventDefault(); touchDirs[dir]=false; b.classList.remove('active');}
+  b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off); b.addEventListener('pointerleave',off); b.addEventListener('pointercancel',off);
+});
+function worldPt(e){ var r=canvas.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width*VIEW_W+cam.x,y:(e.clientY-r.top)/r.height*VIEW_H+cam.y}; }
+canvas.addEventListener('pointerdown',function(e){ dragTarget=worldPt(e); canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove',function(e){ if(dragTarget) dragTarget=worldPt(e); });
+canvas.addEventListener('pointerup',function(){ dragTarget=null; });
+canvas.addEventListener('pointercancel',function(){ dragTarget=null; });
+window.addEventListener('blur',function(){ keys={}; });
+
+/* ---------------- debug hooks (only with #debug in the URL) ---------------- */
+if(location.hash==='#debug'){
+  window.__dbg={
+    state:state,player:player,CFG:CFG,slots:slots,cam:cam,
+    get enemies(){return enemies}, get pShots(){return pShots}, get zones(){return zones}, get eShots(){return eShots}, get strikes(){return strikes},
+    get dummy(){ return {total:dummyTotal,max:dummyMax,dps:dummyDps()}; },
+    sim:function(sec){ var n=Math.round(sec*30); for(var i=0;i<n;i++){ if(!isActive()) break; update(1/30,1/30/CFG.gameSpeed); } },
+    makeEnemy:function(key,x,y,fl){ var def=ENEMY_TYPES[key]||BOSS_TYPES.filter(function(b){return b.key===key})[0]; var e=makeEnemy(def,x,y,fl||1,false); enemies.push(e); return e; },
+    judgeLocal:localJudge, buildSpell:buildSpell, defSpec:defSpec, costOf:costOf,
+    tryCast:tryCast, castSlot:castSlot, registerSlot:registerSlot, startFloor:startFloor, enterPrep:enterPrep, startGame:startGame,
+    applyEffect:applyEffect, applyPrice:applyPrice, makePrice:makePrice, dealDamage:dealDamage, hurtPlayer:hurtPlayer, spawnFloor:spawnFloor,
+    clearEntities:clearEntities, bossFor:bossFor, manaMaxFor:manaMaxFor, ENEMY_TYPES:ENEMY_TYPES, BOSS_TYPES:BOSS_TYPES
+  };
+}
+
+/* ---------------- init ---------------- */
+loadSlots();
+applyLang();
+updateHUD();
+requestAnimationFrame(loop);
+log(t().readyLog);
+slots.forEach(function(s,i){ if(s.text) registerSlot(i,s.text,true); });
+
+})();
+</script>
+</body>
+</html>
